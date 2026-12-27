@@ -1,0 +1,14 @@
+packages:
+  - "packages/*"
+  - "profile"
+
+allowBuilds:
+  "@deepseek-ai/dsh-subprocess-local": true
+  esbuild: true
+  koffi: true
+  node-pty: true
+  protobufjs: false
+
+minimumReleaseAgeExclude:
+  - '@nanmicoder/dsh-agent-teams@0.1.34'
+  - dshmarket@1.88.2

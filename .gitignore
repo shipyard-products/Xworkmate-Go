@@ -1,0 +1,88 @@
+# Miscellaneous
+# Secrets / local env — never commit real credentials. .env.example is the tracked template.
+.env
+.env.*
+!.env.example
+*.local.env
+secrets.env
+.playwright-mcp/
+*.py
+!test/scripts/android_release_signing_test.py
+null/
+test/**/failures/
+
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+tmp/*
+!tmp/.gitkeep
+.worktrees/
+_codex_worktrees/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/macos/build/
+/dist/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+/android/key.properties
+/*.p12
+/*.mobileprovision
+/*.keystore
+
+# Rust / FFI artifacts
+/rust/target/
+/rust/Cargo.lock
+/macos/Frameworks/*.dylib
+/macos/Frameworks/*.a
+
+# Gradle artifacts (including third_party)
+**/.gradle/
+
+# Repomix — dynamically generated, not committed
+repomix-output.xml
+
+# Flutter analyze — local diagnostic dump
+flutter_analyze_output.txt
+
+# DSH workspace dependencies and generated plugin bundles
+node_modules/
+/dsh-distro/packages/*/lib/
+!/dsh-distro/packages/dsh-mobile-plugin/lib/
+/dsh-distro/packages/*/coverage/
