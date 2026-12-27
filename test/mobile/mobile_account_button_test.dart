@@ -42,15 +42,22 @@ void main() {
       state: 'expected',
     );
 
-    expect(matches('/oauth/callback?state=expected'), isTrue);
-    expect(matches('/oauth/callback?state=unrelated'), isFalse);
-    expect(matches('/oauth/callback?state=expected&state=expected'), isFalse);
-    expect(matches('/different?state=expected'), isFalse);
+    const success = '/oauth/callback?state=expected&exchange_code=issued';
+    expect(matches(success), isTrue);
+    expect(matches('/oauth/callback?state=expected&error=cancelled'), isTrue);
+    expect(matches('/oauth/callback?state=expected'), isFalse);
+    expect(matches('/oauth/callback?state=expected&exchange_code='), isFalse);
+    expect(matches('$success&exchange_code=other'), isFalse);
+    expect(matches('$success&error=cancelled'), isFalse);
+    expect(matches('$success&error='), isFalse);
+    expect(matches('$success&state=expected'), isFalse);
+    expect(matches(success.replaceFirst('expected', 'unrelated')), isFalse);
     expect(
-      matches('/oauth/callback?state=expected', host: 'localhost:49152'),
+      matches(success.replaceFirst('/oauth/callback', '/different')),
       isFalse,
     );
-    expect(matches('/oauth/callback?state=expected', method: 'POST'), isFalse);
+    expect(matches(success, host: 'localhost:49152'), isFalse);
+    expect(matches(success, method: 'POST'), isFalse);
   });
 
   testWidgets('restores account and disconnects when signed out', (

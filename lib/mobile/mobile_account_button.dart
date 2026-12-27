@@ -118,12 +118,21 @@ class MobileAccountClient {
     required Uri uri,
     required int port,
     required String state,
-  }) =>
-      method == 'GET' &&
-      host == '127.0.0.1:$port' &&
-      uri.path == '/oauth/callback' &&
-      uri.queryParametersAll['state']?.length == 1 &&
-      uri.queryParameters['state'] == state;
+  }) {
+    final parameters = uri.queryParametersAll;
+    final codes = parameters['exchange_code'];
+    final errors = parameters['error'];
+    final hasCode = codes?.length == 1 && codes!.single.isNotEmpty;
+    final hasError = errors?.length == 1 && errors!.single.isNotEmpty;
+    final hasOneOutcome =
+        (hasCode && errors == null) || (hasError && codes == null);
+    return method == 'GET' &&
+        host == '127.0.0.1:$port' &&
+        uri.path == '/oauth/callback' &&
+        parameters['state']?.length == 1 &&
+        parameters['state']?.single == state &&
+        hasOneOutcome;
+  }
 
   Future<String> signIn(
     MobileAccountProvider provider, {
@@ -269,9 +278,8 @@ class _MobileAccountButtonState extends State<MobileAccountButton> {
       final message = error is _OAuthFailure
           ? error.message
           : '无法连接 Accounts，请稍后再试。';
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _working = false);
     }

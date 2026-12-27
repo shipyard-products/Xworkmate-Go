@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -16,12 +17,15 @@ import 'mobile_session_models.dart';
 /// - Plan A: Xconnect-one multi-host catalog + on-demand full DSH WebView
 /// - Orca-inspired Mobile UI: Host Hub, Needs You priority inbox, Session Canvas
 class MobileWorkspaceShell extends StatefulWidget {
+  static const recoveryKey = 'xworkmate.mobile.active_remote_session';
   const MobileWorkspaceShell({
     super.key,
     required this.supervisor,
     required this.nativeBridge,
     this.hostCatalog,
     this.webViewBuilder,
+    this.sessionStore = const FlutterShellSecureStore(),
+    this.remoteApi = MobileRemoteSessionApi.new,
     this.initialNeedsYou = const <MobileNeedsYouItem>[],
     this.initialSessions = const <MobileSessionSummary>[],
   });
@@ -30,6 +34,8 @@ class MobileWorkspaceShell extends StatefulWidget {
   final NativeBridgeDispatcher nativeBridge;
   final MobileHostCatalogController? hostCatalog;
   final ShellWebViewWidgetBuilder? webViewBuilder;
+  final ShellSecureStore sessionStore;
+  final MobileRemoteSessionApi Function(Uri, String) remoteApi;
   final List<MobileNeedsYouItem> initialNeedsYou;
   final List<MobileSessionSummary> initialSessions;
 
@@ -61,7 +67,7 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
     if (!_catalog.isLoaded && _catalog.hosts.isEmpty) {
       unawaited(_bootstrapCatalog());
     } else if (_catalog.activeHost case final host?) {
-      unawaited(_connectHost(host));
+      unawaited(_connectHost(host, restoreSession: true));
     }
   }
 
@@ -69,11 +75,14 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
     await _catalog.load();
     final active = _catalog.activeHost;
     if (active != null && mounted) {
-      await _connectHost(active);
+      await _connectHost(active, restoreSession: true);
     }
   }
 
-  Future<void> _connectHost(XConnectHostNode host) async {
+  Future<void> _connectHost(
+    XConnectHostNode host, {
+    bool restoreSession = false,
+  }) async {
     final generation = ++_hostGeneration;
     _remote?.close();
     setState(() {
@@ -93,27 +102,66 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
         token.isEmpty) {
       return;
     }
-    final remote = MobileRemoteSessionApi(host.endpointUri, token);
+    final remote = widget.remoteApi(host.endpointUri, token);
     setState(() => _remote = remote);
-    await _refreshSessions();
+    await _refreshSessions(restoreSession: restoreSession);
   }
 
-  Future<void> _refreshSessions() async {
+  Future<void> _refreshSessions({bool restoreSession = false}) async {
     final remote = _remote;
     final host = _catalog.activeHost;
     if (remote == null || host == null) return;
     try {
       final sessions = await remote.sessions(host.id);
+      final recovered = restoreSession
+          ? await _recoverSession(host.id, sessions)
+          : null;
       if (mounted && identical(remote, _remote)) {
         setState(() {
           _sessions = sessions;
           _remoteError = null;
+          _openedSession ??= recovered;
         });
       }
     } on Exception {
       if (mounted && identical(remote, _remote)) {
         setState(() => _remoteError = '无法读取主机会话，请检查连接或设备授权');
       }
+    }
+  }
+
+  Future<MobileSessionSummary?> _recoverSession(
+    String hostId,
+    List<MobileSessionSummary> sessions,
+  ) async {
+    try {
+      final saved = await widget.sessionStore.read(
+        MobileWorkspaceShell.recoveryKey,
+      );
+      if (saved == null) return null;
+      final binding = jsonDecode(saved);
+      if (binding is! Map || binding['hostId'] != hostId) return null;
+      for (final session in sessions) {
+        if (session.id == binding['sessionId']) return session;
+      }
+    } on Exception {
+      debugPrint('Mobile remote session binding could not be read.');
+    }
+    return null;
+  }
+
+  Future<void> _rememberSession(MobileSessionSummary? session) async {
+    try {
+      if (session == null) {
+        await widget.sessionStore.delete(MobileWorkspaceShell.recoveryKey);
+      } else {
+        await widget.sessionStore.write(
+          MobileWorkspaceShell.recoveryKey,
+          jsonEncode({'hostId': session.hostId, 'sessionId': session.id}),
+        );
+      }
+    } on Exception {
+      debugPrint('Mobile remote session binding could not be updated.');
     }
   }
 
@@ -147,14 +195,16 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
     ++_hostGeneration;
     _remote?.close();
     _remote = null;
-    await _catalog.signOutAndDisconnect();
     widget.supervisor.disconnectMobile();
+    final clearRecovery = _rememberSession(null);
+    await _catalog.signOutAndDisconnect();
     if (mounted) {
       setState(() {
         _openedSession = null;
         _showFullDshWebView = false;
       });
     }
+    await clearRecovery;
   }
 
   void _openHostCatalogSheet() {
@@ -211,6 +261,7 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
         );
         _homeComposerController.clear();
       });
+      unawaited(_rememberSession(_openedSession!));
       await remote.get(
         'session/send',
         body: {
@@ -268,6 +319,7 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
               session: _openedSession!,
               onBack: () {
                 setState(() => _openedSession = null);
+                unawaited(_rememberSession(null));
                 unawaited(_refreshSessions());
               },
             );
@@ -592,7 +644,11 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
                               const Icon(Icons.chevron_right),
                             ],
                           ),
-                          onTap: () => setState(() => _openedSession = session),
+                          onTap: () {
+                            setState(() => _openedSession = session);
+                            if (_remote != null)
+                              unawaited(_rememberSession(session));
+                          },
                         ),
                       );
                     }),
