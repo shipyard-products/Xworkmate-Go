@@ -4,6 +4,12 @@ iOS and Android client for XWorkmate remote workspaces.
 
 [Mobile architecture](docs/xworkmate-mobile-whitepaper.md) · [Implementation and acceptance tasks](docs/xworkmate-mobile-minimum-tasks.md)
 
+## First engineering build
+
+- Remote DSH sessions with host-authoritative history, live updates, reconnect, approvals, questions, send and stop. Hosts requiring sealed v2 event frames are currently incompatible.
+- Accounts browser login using the existing loopback exchange. Verify browser return on each physical platform before release.
+- Scan XWorkmate host metadata, enter a separately provisioned device credential, and validate session access before saving. Accounts QR sign-in approval, Xconnect-one invitation redemption, and the AgentTeams mobile view are tracked in the task plan.
+
 ## Development
 
 Run `flutter pub get` and `flutter test test/mobile` from the repository root. The mobile client inherits its XWorkmate application identifiers pending dedicated signing enrollment.
