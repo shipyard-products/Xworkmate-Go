@@ -29,6 +29,23 @@ class _AccountClient extends MobileAccountClient {
 }
 
 void main() {
+  test('only Accounts device-request URLs may receive the account bearer', () {
+    final path = '/api/auth/device/request/${'a' * 64}';
+    String? parse(String value) => MobileAccountClient.deviceRequestPath(value);
+    expect(parse('https://accounts.svc.plus$path'), path);
+    for (final invalid in [
+      'http://accounts.svc.plus$path',
+      'https://accounts.svc.plus.example.org$path',
+      'https://other@accounts.svc.plus$path',
+      'https://accounts.svc.plus:5443$path',
+      'https://accounts.svc.plus$path?next=https://example.org',
+      'https://accounts.svc.plus$path#confirmation',
+      'https://accounts.svc.plus$path/decision',
+    ]) {
+      expect(parse(invalid), isNull, reason: invalid);
+    }
+  });
+
   test('accepts only the exact loopback callback and state', () {
     bool matches(
       String target, {
