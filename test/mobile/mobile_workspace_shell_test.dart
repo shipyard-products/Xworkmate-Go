@@ -1,7 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xworkmate/mobile/mobile_host_catalog.dart';
 import 'package:xworkmate/mobile/mobile_session_models.dart';
+import 'package:xworkmate/mobile/mobile_remote_session.dart';
+import 'package:xworkmate/mobile/mobile_workspace_shell.dart';
 import 'package:xworkmate/shell/dsh_runtime_supervisor.dart';
 import 'package:xworkmate/shell/native_bridge.dart';
 import 'package:xworkmate/shell/shell_app.dart';
@@ -23,7 +28,133 @@ class _FakeSecureStore implements ShellSecureStore {
   }
 }
 
+class _RecoveryHost extends MobileRemoteSessionApi {
+  _RecoveryHost(super.endpoint, super.token);
+
+  final List<String> opened = [];
+
+  @override
+  Future<List<MobileSessionSummary>> sessions(String hostId) async => [
+    MobileSessionSummary(
+      id: 'existing',
+      hostId: hostId,
+      title: 'Original host session',
+      workspace: 'work',
+      agentKind: 'DSH',
+      status: MobileSessionStatus.running,
+    ),
+  ];
+
+  @override
+  Future<Map<String, dynamic>> get(
+    String path, {
+    Map<String, String> query = const {},
+    Map<String, Object?>? body,
+  }) async {
+    expect(path, 'session/messages');
+    opened.add(query['sessionId']!);
+    return {
+      'ok': true,
+      'lastSeq': 4,
+      'items': [
+        {'role': 'assistant', 'text': 'Authoritative history'},
+        {
+          'kind': 'workflow',
+          'workflow': {
+            'id': 'run-one',
+            'name': 'History workflow',
+            'status': 'running',
+          },
+        },
+      ],
+    };
+  }
+
+  @override
+  Stream<Map<String, dynamic>> events(String sessionId, int cursor) {
+    expect(sessionId, 'existing');
+    expect(cursor, 4);
+    final events = StreamController<Map<String, dynamic>>();
+    events.add({
+      'type': 'session/workflow-runs',
+      'sessionId': sessionId,
+      'runs': [
+        {'id': 'run-one', 'name': 'Live workflow', 'status': 'completed'},
+      ],
+    });
+    return events.stream;
+  }
+}
+
 void main() {
+  testWidgets('restores only a previous session confirmed by the active host', (
+    tester,
+  ) async {
+    final store = _FakeSecureStore();
+    final catalog = MobileHostCatalogController(secureStore: store);
+    final host = await catalog.addHost(
+      name: 'Recovery Host',
+      endpointUri: Uri.parse('https://recovery.example.test'),
+      authToken: 'fake-fixture-host-credential',
+    );
+    await catalog.selectHost(host.id);
+    addTearDown(catalog.dispose);
+    final supervisor = DshRuntimeSupervisor(
+      config: DshRuntimeConfig(
+        isMobilePlatform: true,
+        remoteEndpointUri: host.endpointUri,
+      ),
+    );
+    addTearDown(supervisor.dispose);
+
+    final opened = <String>[];
+    Widget shell() => MaterialApp(
+      home: MobileWorkspaceShell(
+        supervisor: supervisor,
+        nativeBridge: NativeBridgeDispatcher(operatingSystem: 'ios'),
+        hostCatalog: catalog,
+        sessionStore: store,
+        remoteApi: (endpoint, token) {
+          final api = _RecoveryHost(endpoint, token);
+          opened.add(endpoint.host);
+          return api;
+        },
+      ),
+    );
+
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mobile_session_card_existing')));
+    await tester.pumpAndSettle();
+    expect(find.text('Authoritative history'), findsOneWidget);
+    expect(find.text('Live workflow'), findsOneWidget);
+    expect(find.text('History workflow'), findsNothing);
+    expect(jsonDecode((await store.read(MobileWorkspaceShell.recoveryKey))!), {
+      'hostId': host.id,
+      'sessionId': 'existing',
+    });
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    expect(find.byType(MobileRemoteSession), findsOneWidget);
+    expect(find.text('Authoritative history'), findsOneWidget);
+    expect(opened, ['recovery.example.test', 'recovery.example.test']);
+
+    await tester.pumpWidget(const SizedBox());
+    await store.write(
+      MobileWorkspaceShell.recoveryKey,
+      jsonEncode({'hostId': 'other-host', 'sessionId': 'existing'}),
+    );
+    await tester.pumpWidget(shell());
+    await tester.pumpAndSettle();
+    expect(find.byType(MobileRemoteSession), findsNothing);
+    expect(
+      find.byKey(const Key('mobile_session_card_existing')),
+      findsOneWidget,
+    );
+  });
+
   group('MobileWorkspaceShell (Phase 1 Orca-Style UI + Xconnect-one Catalog)', () {
     testWidgets(
       'shows disconnected view inside mobile shell when no host is configured',

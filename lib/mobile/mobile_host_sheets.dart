@@ -186,7 +186,17 @@ class _AddXConnectHostDialogState extends State<_AddXConnectHostDialog> {
     final source = Uri.tryParse(input.trim());
     if (source?.scheme == 'xconnect' && source?.host == 'join') {
       setState(() {
-        _errorText = '这是 Xconnect-one 设备入网邀请。请先完成设备入网，再添加 DSH 主机。';
+        _pairingController.clear();
+        _errorText =
+            '这是 Xconnect-one 设备入网邀请。请在支持入网的 Xconnect-one 客户端兑换，然后回到这里填写 DSH 主机 HTTPS 地址和单独签发的设备凭据。';
+      });
+      return;
+    }
+    if (source?.scheme == 'dshpair') {
+      setState(() {
+        _pairingController.clear();
+        _errorText =
+            '这是 DSH 桌面面板的配对票据。请向主机管理员获取 DSH 主机 HTTPS 地址和具有会话读取权限的设备凭据，再手动添加。';
       });
       return;
     }
@@ -271,6 +281,7 @@ class _AddXConnectHostDialogState extends State<_AddXConnectHostDialog> {
               icon: const Icon(Icons.qr_code_scanner),
               label: const Text('扫描主机配置码'),
             ),
+            const Text('主机配置码用于填写地址。连接前需要主机为此设备签发的 DSH 凭据。'),
             TextField(
               key: const Key('mobile_pairing_payload_input'),
               controller: _pairingController,

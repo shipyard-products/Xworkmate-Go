@@ -6,9 +6,9 @@ iOS and Android client for XWorkmate remote workspaces.
 
 ## First engineering build
 
-- Remote DSH sessions with host-authoritative history, live updates, reconnect, approvals, questions, send and stop. Hosts requiring sealed v2 event frames are currently incompatible.
+- Remote DSH sessions with host-authoritative history, live updates, reconnect, cold-start reattachment, workflow-member progress, approvals, questions, send and stop. Hosts requiring sealed v2 event frames are currently incompatible.
 - Accounts browser login using the existing loopback exchange. Verify browser return on each physical platform before release.
-- Scan XWorkmate host metadata, enter a separately provisioned device credential, and validate session access before saving. Accounts QR sign-in approval, Xconnect-one invitation redemption, and the AgentTeams mobile view are tracked in the task plan.
+- Scan XWorkmate host metadata, enter a separately provisioned device credential, and validate session access before saving. Accounts QR sign-in has a mobile approval flow that requires the paired Accounts device-authorization endpoint and an initiating desktop or browser session. Xconnect-one invitation redemption and room-level AgentTeams controls are tracked in the task plan.
 
 ## Development
 

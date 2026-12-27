@@ -1,5 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xworkmate/mobile/mobile_host_catalog.dart';
+import 'package:xworkmate/mobile/mobile_host_sheets.dart';
 import 'package:xworkmate/shell/native_bridge.dart';
 
 class _InMemoryShellSecureStore implements ShellSecureStore {
@@ -20,6 +22,52 @@ class _InMemoryShellSecureStore implements ShellSecureStore {
 }
 
 void main() {
+  testWidgets(
+    'unsupported QR types explain separate enrollment without opening a connection',
+    (tester) async {
+      final catalog = MobileHostCatalogController(
+        secureStore: _InMemoryShellSecureStore(),
+      );
+      addTearDown(catalog.dispose);
+      final codes = [
+        'xconnect://join/temporary-code?controller=https%3A%2F%2Fhost.example',
+        'dshpair://v1?data=temporary-ticket',
+      ].iterator;
+      var probeCalls = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              return TextButton(
+                onPressed: () => showAddXConnectHostDialog(
+                  context: context,
+                  catalog: catalog,
+                  scan: (_) async => codes.moveNext() ? codes.current : null,
+                  probe: (_, _) async {
+                    probeCalls++;
+                  },
+                ),
+                child: const Text('Open'),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final scan = find.byKey(const Key('mobile_scan_host_code'));
+      await tester.tap(scan);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Xconnect-one 设备入网邀请'), findsOneWidget);
+      await tester.tap(scan);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('DSH 桌面面板的配对票据'), findsOneWidget);
+      expect(find.textContaining('temporary-ticket'), findsNothing);
+      expect(catalog.hosts, isEmpty);
+      expect(probeCalls, 0);
+    },
+  );
+
   group('validateMobileHostEndpoint', () {
     test('accepts strict https endpoint without embedded credentials', () {
       final result = validateMobileHostEndpoint(
@@ -29,16 +77,21 @@ void main() {
       expect(result.errorMessage, isNull);
     });
 
-    test('rejects plaintext http and ws schemes to prevent silent TLS downgrade', () {
-      expect(
-        validateMobileHostEndpoint(Uri.parse('http://10.66.0.2:6768')).isValid,
-        isFalse,
-      );
-      expect(
-        validateMobileHostEndpoint(Uri.parse('ws://10.66.0.2:6768')).isValid,
-        isFalse,
-      );
-    });
+    test(
+      'rejects plaintext http and ws schemes to prevent silent TLS downgrade',
+      () {
+        expect(
+          validateMobileHostEndpoint(
+            Uri.parse('http://10.66.0.2:6768'),
+          ).isValid,
+          isFalse,
+        );
+        expect(
+          validateMobileHostEndpoint(Uri.parse('ws://10.66.0.2:6768')).isValid,
+          isFalse,
+        );
+      },
+    );
 
     test('rejects endpoints with embedded userInfo credentials', () {
       final result = validateMobileHostEndpoint(
@@ -60,8 +113,10 @@ void main() {
       }
     });
 
-    test('parses JSON pairing payload with endpoint, nodeId, tier, and token', () {
-      const payload = '''
+    test(
+      'parses JSON pairing payload with endpoint, nodeId, tier, and token',
+      () {
+        const payload = '''
 {
   "name": "Mac Studio Office",
   "endpoint": "https://mac-office.xconnect.internal",
@@ -70,14 +125,18 @@ void main() {
   "inviteToken": "tok_ephemeral_123"
 }
 ''';
-      final parsed = parseXConnectPairingUri(payload);
-      expect(parsed, isNotNull);
-      expect(parsed!.name, 'Mac Studio Office');
-      expect(parsed.endpointUri, Uri.parse('https://mac-office.xconnect.internal'));
-      expect(parsed.xconnectNodeId, 'xc-node-01');
-      expect(parsed.permissionTier, MobilePermissionTier.approve);
-      expect(parsed.authToken, 'tok_ephemeral_123');
-    });
+        final parsed = parseXConnectPairingUri(payload);
+        expect(parsed, isNotNull);
+        expect(parsed!.name, 'Mac Studio Office');
+        expect(
+          parsed.endpointUri,
+          Uri.parse('https://mac-office.xconnect.internal'),
+        );
+        expect(parsed.xconnectNodeId, 'xc-node-01');
+        expect(parsed.permissionTier, MobilePermissionTier.approve);
+        expect(parsed.authToken, 'tok_ephemeral_123');
+      },
+    );
 
     test('parses xworkmate://pair URI and rejects insecure http endpoints', () {
       final valid = parseXConnectPairingUri(
@@ -113,76 +172,86 @@ void main() {
       expect(await controller.readHostToken(host.id), 'test-updated');
     });
 
-    test('stores host metadata separately from secure per-host tokens', () async {
-      final store = _InMemoryShellSecureStore();
-      final controller = MobileHostCatalogController(secureStore: store);
+    test(
+      'stores host metadata separately from secure per-host tokens',
+      () async {
+        final store = _InMemoryShellSecureStore();
+        final controller = MobileHostCatalogController(secureStore: store);
 
-      final node = await controller.addHost(
-        name: 'MacBook Pro',
-        endpointUri: Uri.parse('https://mbp.xconnect.internal'),
-        xconnectNodeId: 'xc-mbp-1',
-        permissionTier: MobilePermissionTier.approve,
-        authToken: 'super-secret-bridge-token',
-      );
+        final node = await controller.addHost(
+          name: 'MacBook Pro',
+          endpointUri: Uri.parse('https://mbp.xconnect.internal'),
+          xconnectNodeId: 'xc-mbp-1',
+          permissionTier: MobilePermissionTier.approve,
+          authToken: 'super-secret-bridge-token',
+        );
 
-      expect(controller.hosts, hasLength(1));
-      expect(controller.activeHost?.id, node.id);
+        expect(controller.hosts, hasLength(1));
+        expect(controller.activeHost?.id, node.id);
 
-      // Catalog metadata must never contain raw secret token values.
-      final rawCatalog = store.data[MobileHostCatalogController.catalogStorageKey];
-      expect(rawCatalog, isNotNull);
-      expect(rawCatalog, isNot(contains('super-secret-bridge-token')));
+        // Catalog metadata must never contain raw secret token values.
+        final rawCatalog =
+            store.data[MobileHostCatalogController.catalogStorageKey];
+        expect(rawCatalog, isNotNull);
+        expect(rawCatalog, isNot(contains('super-secret-bridge-token')));
 
-      // Token is strictly scoped to its host key in secure storage.
-      expect(
-        await controller.readHostToken(node.id),
-        'super-secret-bridge-token',
-      );
-      expect(await controller.readHostToken('other-host-id'), isNull);
-    });
+        // Token is strictly scoped to its host key in secure storage.
+        expect(
+          await controller.readHostToken(node.id),
+          'super-secret-bridge-token',
+        );
+        expect(await controller.readHostToken('other-host-id'), isNull);
+      },
+    );
 
-    test('missing token keeps active host disconnected and never falls back to another host', () async {
-      final store = _InMemoryShellSecureStore();
-      final controller = MobileHostCatalogController(secureStore: store);
+    test(
+      'missing token keeps active host disconnected and never falls back to another host',
+      () async {
+        final store = _InMemoryShellSecureStore();
+        final controller = MobileHostCatalogController(secureStore: store);
 
-      final hostA = await controller.addHost(
-        name: 'Host A',
-        endpointUri: Uri.parse('https://a.xconnect.internal'),
-        authToken: 'token-a',
-      );
-      final hostB = await controller.addHost(
-        name: 'Host B',
-        endpointUri: Uri.parse('https://b.xconnect.internal'),
-      );
+        final hostA = await controller.addHost(
+          name: 'Host A',
+          endpointUri: Uri.parse('https://a.xconnect.internal'),
+          authToken: 'token-a',
+        );
+        final hostB = await controller.addHost(
+          name: 'Host B',
+          endpointUri: Uri.parse('https://b.xconnect.internal'),
+        );
 
-      expect(await controller.hasActiveHostToken(), isFalse);
-      expect(controller.activeHost?.id, hostB.id);
-      expect(await controller.readHostToken(hostB.id), isNull);
+        expect(await controller.hasActiveHostToken(), isFalse);
+        expect(controller.activeHost?.id, hostB.id);
+        expect(await controller.readHostToken(hostB.id), isNull);
 
-      await controller.selectHost(hostA.id);
-      expect(await controller.hasActiveHostToken(), isTrue);
-      expect(await controller.readHostToken(hostA.id), 'token-a');
-    });
+        await controller.selectHost(hostA.id);
+        expect(await controller.hasActiveHostToken(), isTrue);
+        expect(await controller.readHostToken(hostA.id), 'token-a');
+      },
+    );
 
-    test('signOutAndDisconnect clears active selection and deletes stored tokens', () async {
-      final store = _InMemoryShellSecureStore();
-      final controller = MobileHostCatalogController(secureStore: store);
+    test(
+      'signOutAndDisconnect clears active selection and deletes stored tokens',
+      () async {
+        final store = _InMemoryShellSecureStore();
+        final controller = MobileHostCatalogController(secureStore: store);
 
-      final host = await controller.addHost(
-        name: 'Office Mac',
-        endpointUri: Uri.parse('https://office.xconnect.internal'),
-        authToken: 'secret-token-xyz',
-      );
+        final host = await controller.addHost(
+          name: 'Office Mac',
+          endpointUri: Uri.parse('https://office.xconnect.internal'),
+          authToken: 'secret-token-xyz',
+        );
 
-      await controller.signOutAndDisconnect();
+        await controller.signOutAndDisconnect();
 
-      expect(controller.activeHost, isNull);
-      expect(await controller.readHostToken(host.id), isNull);
-      expect(
-        store.data.values.any((value) => value.contains('secret-token-xyz')),
-        isFalse,
-      );
-    });
+        expect(controller.activeHost, isNull);
+        expect(await controller.readHostToken(host.id), isNull);
+        expect(
+          store.data.values.any((value) => value.contains('secret-token-xyz')),
+          isFalse,
+        );
+      },
+    );
 
     test('scrubs secret values from connection diagnostic log entries', () {
       final store = _InMemoryShellSecureStore();
@@ -195,8 +264,14 @@ void main() {
       );
 
       expect(controller.diagnostics, hasLength(1));
-      expect(controller.diagnostics.first.message, isNot(contains('abcdef123456')));
-      expect(controller.diagnostics.first.message, isNot(contains('topsecret999')));
+      expect(
+        controller.diagnostics.first.message,
+        isNot(contains('abcdef123456')),
+      );
+      expect(
+        controller.diagnostics.first.message,
+        isNot(contains('topsecret999')),
+      );
       expect(controller.diagnostics.first.message, contains('[REDACTED]'));
     });
   });

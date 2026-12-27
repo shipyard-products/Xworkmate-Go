@@ -26,5 +26,10 @@ Repo chain: `xworkmate-app` ↔ `xworkmate-bridge` ↔ `DSH Host` (`dsh-pty-proc
   2. `@ai-workspace-lab/dsh-pty-process-host` replays missed chunks from its bounded byte ring buffer.
   3. If `afterSeq` predates ring-buffer eviction (`truncatedFromSeq`), the client discards partial deltas, fetches the latest session + `worktree.diff` snapshot, and resumes streaming from head.
 
+### Mobile DSH session cold restart
+- Flutter saves only the host ID and session ID of the current DSH session in the platform secure store. Returning to the host list or signing out clears the binding.
+- On cold start, the app reads the active host using its existing device credential. It opens the saved session only when that host returns the same session in its authorized list, then fetches the authoritative history and starts the stream at that snapshot's sequence.
+- A missing session or mismatched host stays on the host's session list. Account credentials and host credentials remain in their existing stores.
+
 ### S3: QMD Historical Context Continuation
 - QMD synchronized task records are immutable historical sources. Selecting a QMD record loads its briefing as historical context for a new session draft; it does not mutate the QMD archive or resurrect an unrelated process.

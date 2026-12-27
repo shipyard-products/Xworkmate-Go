@@ -39,6 +39,11 @@ Future<void> probeMobileHost(
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw const MobileHostProbeException('主机拒绝访问，请确认设备凭据和会话读取权限。');
     }
+    if (response.isRedirect || response.statusCode == 404) {
+      throw const MobileHostProbeException(
+        '该地址未提供 DSH Mobile API。请核对主机的 HTTPS 地址、代理路径和移动插件状态。',
+      );
+    }
     if (response.statusCode != 200) {
       throw const MobileHostProbeException('无法读取 DSH 主机会话，请核对地址与主机状态。');
     }

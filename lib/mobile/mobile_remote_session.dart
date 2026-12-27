@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'mobile_session_models.dart';
+import 'mobile_workflow_runs.dart';
 
 class MobileRemoteSessionApi {
   MobileRemoteSessionApi(this.endpoint, this.token);
@@ -140,6 +141,7 @@ class _MobileRemoteSessionState extends State<MobileRemoteSession> {
   bool _sending = false;
   (String, String)? _pendingMessage;
   bool _hasSnapshot = false;
+  List<Map<String, dynamic>> _workflowRuns = const [];
   final _approvals = <String, Map<String, dynamic>>{};
   final _questions = <String, Map<String, dynamic>>{};
   final _drafts = <(Object?, Object?, Object?), String>{};
@@ -178,6 +180,7 @@ class _MobileRemoteSessionState extends State<MobileRemoteSession> {
         setState(() {
           _approvals.clear();
           _questions.clear();
+          _workflowRuns = const [];
           _drafts.clear();
         });
         while (await events.moveNext()) {
@@ -188,6 +191,15 @@ class _MobileRemoteSessionState extends State<MobileRemoteSession> {
             continue;
           }
           switch (frame['type']) {
+            case 'session/workflow-runs':
+              if (frame['runs'] case final List<Object?> runs) {
+                setState(
+                  () => _workflowRuns = runs
+                      .whereType<Map<String, dynamic>>()
+                      .where((run) => run['id'] is String)
+                      .toList(),
+                );
+              }
             case 'session/resync-required':
               await _snapshot();
             case 'approval/requested':
@@ -423,6 +435,13 @@ class _MobileRemoteSessionState extends State<MobileRemoteSession> {
                   );
                 }
                 final message = _messages[index];
+                if (message['workflow'] case final Map<String, dynamic> run
+                    when message['kind'] == 'workflow') {
+                  if (_workflowRuns.any((live) => live['id'] == run['id'])) {
+                    return const SizedBox.shrink();
+                  }
+                  return MobileWorkflowRuns(runs: [run]);
+                }
                 return ListTile(
                   title: Text(message['role'] as String? ?? 'DSH'),
                   subtitle: SelectableText(_body(message)),
@@ -430,6 +449,13 @@ class _MobileRemoteSessionState extends State<MobileRemoteSession> {
               },
             ),
           ),
+          if (_workflowRuns.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 180),
+              child: SingleChildScrollView(
+                child: MobileWorkflowRuns(runs: _workflowRuns),
+              ),
+            ),
           if (_approvals.isNotEmpty || _questions.isNotEmpty)
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 220),

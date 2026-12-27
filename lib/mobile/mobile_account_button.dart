@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../shell/native_bridge.dart';
+import 'mobile_host_qr_scanner.dart';
 
 const _sessionKey = 'xworkmate.mobile.accounts.session';
 const _timeout = Duration(seconds: 15);
@@ -67,6 +68,10 @@ class MobileAccountClient {
       if (response.statusCode == HttpStatus.unauthorized) {
         throw const _OAuthFailure('登录已失效，请重新登录。');
       }
+      if (response.statusCode == HttpStatus.notFound &&
+          path.startsWith('/api/auth/device/request/')) {
+        throw const _OAuthFailure('扫码授权尚不可用，或该登录请求已失效。');
+      }
       if (response.statusCode == HttpStatus.noContent) return const {};
       if (response.statusCode != HttpStatus.ok) {
         throw const _OAuthFailure('Accounts 暂时无法完成登录，请稍后再试。');
@@ -83,6 +88,60 @@ class MobileAccountClient {
   }
 
   Future<String?> accessToken() => _store.read(_sessionKey);
+
+  @visibleForTesting
+  static String? deviceRequestPath(String scanned) {
+    final uri = Uri.tryParse(scanned);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.authority != 'accounts.svc.plus' ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        !RegExp(
+          r'^/api/auth/device/request/[0-9a-f]{64}$',
+        ).hasMatch(uri.path)) {
+      return null;
+    }
+    return uri.path;
+  }
+
+  Future<String> readDeviceRequest(String scanned) async {
+    final path = deviceRequestPath(scanned);
+    if (path == null) throw const _OAuthFailure('请扫描 Accounts 登录授权二维码。');
+    final token = await accessToken();
+    if (token == null) throw const _OAuthFailure('请先登录 Accounts。');
+    final result = await _request('GET', path, token: token);
+    if (result['client_id'] != 'xworkmate-go' ||
+        result['client_name'] != 'XWorkmate Go' ||
+        result['status'] != 'pending') {
+      throw const _OAuthFailure('登录请求已处理或不适用于 XWorkmate Go。');
+    }
+    return path;
+  }
+
+  Future<void> decideDeviceRequest(
+    String path,
+    String userCode, {
+    required bool approve,
+  }) async {
+    if (deviceRequestPath('https://accounts.svc.plus$path') != path) {
+      throw const _OAuthFailure('登录请求地址无效。');
+    }
+    final token = await accessToken();
+    if (token == null) throw const _OAuthFailure('请先登录 Accounts。');
+    final result = await _request(
+      'POST',
+      '$path/decision',
+      token: token,
+      payload: {
+        'decision': approve ? 'approve' : 'deny',
+        'user_code': userCode,
+      },
+    );
+    if (result['status'] != (approve ? 'approved' : 'denied')) {
+      throw const _OAuthFailure('Accounts 未确认本次登录决定。');
+    }
+  }
 
   String _accountLabel(Map<String, Object?> payload) {
     final user = payload['user'];
@@ -118,12 +177,21 @@ class MobileAccountClient {
     required Uri uri,
     required int port,
     required String state,
-  }) =>
-      method == 'GET' &&
-      host == '127.0.0.1:$port' &&
-      uri.path == '/oauth/callback' &&
-      uri.queryParametersAll['state']?.length == 1 &&
-      uri.queryParameters['state'] == state;
+  }) {
+    final parameters = uri.queryParametersAll;
+    final codes = parameters['exchange_code'];
+    final errors = parameters['error'];
+    final hasCode = codes?.length == 1 && codes!.single.isNotEmpty;
+    final hasError = errors?.length == 1 && errors!.single.isNotEmpty;
+    final hasOneOutcome =
+        (hasCode && errors == null) || (hasError && codes == null);
+    return method == 'GET' &&
+        host == '127.0.0.1:$port' &&
+        uri.path == '/oauth/callback' &&
+        parameters['state']?.length == 1 &&
+        parameters['state']?.single == state &&
+        hasOneOutcome;
+  }
 
   Future<String> signIn(
     MobileAccountProvider provider, {
@@ -222,7 +290,7 @@ class MobileAccountClient {
   }
 }
 
-enum _AccountMenuAction { signOut }
+enum _AccountMenuAction { signOut, scanLogin }
 
 class MobileAccountButton extends StatefulWidget {
   const MobileAccountButton({
@@ -277,6 +345,54 @@ class _MobileAccountButtonState extends State<MobileAccountButton> {
     }
   }
 
+  Future<void> _scanLogin() async {
+    final scanned = await scanMobileQrCode(context);
+    if (!mounted || scanned == null) return;
+    final path = await widget.client.readDeviceRequest(scanned);
+    if (!mounted) return;
+    var typed = '';
+    final codeFormat = RegExp(r'^[0-9A-F]{8}$');
+    final decision = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('授权 XWorkmate Go 登录'),
+          content: TextField(
+            textCapitalization: TextCapitalization.characters,
+            onChanged: (value) =>
+                update(() => typed = value.trim().toUpperCase()),
+            decoration: const InputDecoration(labelText: '输入发起端显示的 8 位匹配码'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: codeFormat.hasMatch(typed)
+                  ? () => Navigator.pop(context, false)
+                  : null,
+              child: const Text('拒绝'),
+            ),
+            FilledButton(
+              onPressed: codeFormat.hasMatch(typed)
+                  ? () => Navigator.pop(context, true)
+                  : null,
+              child: const Text('授权登录'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || decision == null) return;
+    await widget.client.decideDeviceRequest(path, typed, approve: decision);
+    if (mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(decision ? '已授权本次登录' : '已拒绝本次登录')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_working) {
@@ -293,6 +409,10 @@ class _MobileAccountButtonState extends State<MobileAccountButton> {
         if (_name case final name?) ...[
           PopupMenuItem(enabled: false, child: Text(name)),
           const PopupMenuItem(
+            value: _AccountMenuAction.scanLogin,
+            child: Text('扫码授权登录'),
+          ),
+          const PopupMenuItem(
             value: _AccountMenuAction.signOut,
             child: Text('退出账号'),
           ),
@@ -304,6 +424,10 @@ class _MobileAccountButtonState extends State<MobileAccountButton> {
             ),
       ],
       onSelected: (provider) {
+        if (provider == _AccountMenuAction.scanLogin) {
+          unawaited(_run(_scanLogin));
+          return;
+        }
         if (provider == _AccountMenuAction.signOut) {
           unawaited(
             _run(() async {
