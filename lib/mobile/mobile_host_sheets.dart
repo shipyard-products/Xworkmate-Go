@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'mobile_desktop_pairing.dart';
 import 'mobile_host_catalog.dart';
 import 'mobile_host_probe.dart';
 import 'mobile_host_qr_scanner.dart';
@@ -129,11 +130,19 @@ Future<XConnectHostNode?> showAddXConnectHostDialog({
   required MobileHostCatalogController catalog,
   MobileHostProbe probe = probeMobileHost,
   Future<String?> Function(BuildContext) scan = scanMobileQrCode,
+  MobileDesktopPairExchange exchange = exchangeMobileDesktopPairing,
+  Future<XConnectHostNode> Function(MobileDesktopPairingResult)?
+  onDesktopPaired,
 }) {
   return showDialog<XConnectHostNode>(
     context: context,
-    builder: (dialogContext) =>
-        _AddXConnectHostDialog(catalog: catalog, probe: probe, scan: scan),
+    builder: (dialogContext) => _AddXConnectHostDialog(
+      catalog: catalog,
+      probe: probe,
+      scan: scan,
+      exchange: exchange,
+      onDesktopPaired: onDesktopPaired,
+    ),
   );
 }
 
@@ -142,11 +151,16 @@ class _AddXConnectHostDialog extends StatefulWidget {
     required this.catalog,
     required this.probe,
     required this.scan,
+    required this.exchange,
+    required this.onDesktopPaired,
   });
 
   final MobileHostCatalogController catalog;
   final MobileHostProbe probe;
   final Future<String?> Function(BuildContext) scan;
+  final MobileDesktopPairExchange exchange;
+  final Future<XConnectHostNode> Function(MobileDesktopPairingResult)?
+  onDesktopPaired;
 
   @override
   State<_AddXConnectHostDialog> createState() => _AddXConnectHostDialogState();
@@ -171,18 +185,20 @@ class _AddXConnectHostDialogState extends State<_AddXConnectHostDialog> {
     super.dispose();
   }
 
-  void _applyPairingPayload() {
-    _applyHostMetadata(_pairingController.text);
-  }
+  Future<void> _applyPairingPayload() =>
+      _applyHostMetadata(_pairingController.text);
 
   Future<void> _scanHostCode() async {
     final value = await widget.scan(context);
     if (mounted && value != null) {
-      _applyHostMetadata(value, fromCamera: true);
+      await _applyHostMetadata(value, fromCamera: true);
     }
   }
 
-  void _applyHostMetadata(String input, {bool fromCamera = false}) {
+  Future<void> _applyHostMetadata(
+    String input, {
+    bool fromCamera = false,
+  }) async {
     final source = Uri.tryParse(input.trim());
     if (source?.scheme == 'xconnect' && source?.host == 'join') {
       setState(() {
@@ -193,11 +209,22 @@ class _AddXConnectHostDialogState extends State<_AddXConnectHostDialog> {
       return;
     }
     if (source?.scheme == 'dshpair') {
+      final invite = MobileDesktopInvite.parse(input);
       setState(() {
         _pairingController.clear();
-        _errorText =
-            '这是 DSH 桌面面板的配对票据。请向主机管理员获取 DSH 主机 HTTPS 地址和具有会话读取权限的设备凭据，再手动添加。';
+        _errorText = null;
       });
+      if (widget.onDesktopPaired == null) {
+        setState(() => _errorText = '这是 DSH 桌面面板的配对票据。此环境需要主机签发的设备凭据。');
+      } else if (invite == null) {
+        setState(() => _errorText = '配对码无效或版本过旧。请打开桌面 DSH 移动连接面板，扫描当前二维码。');
+      } else if (invite.endpoints.isEmpty) {
+        setState(
+          () => _errorText = '配对码没有受支持的私有局域网地址。请打开桌面 DSH 的局域网连接，再刷新二维码。',
+        );
+      } else {
+        await _confirmDesktopPairing(invite);
+      }
       return;
     }
     final parsed = fromCamera && source?.scheme != 'xworkmate'
@@ -217,6 +244,45 @@ class _AddXConnectHostDialogState extends State<_AddXConnectHostDialog> {
       _scannedNodeId = parsed.xconnectNodeId;
       _errorText = null;
     });
+  }
+
+  Future<void> _confirmDesktopPairing(MobileDesktopInvite invite) async {
+    final endpoint = await showDialog<Uri>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('确认配对 DSH 桌面主机'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+            child: Text('${invite.name}\n当前桌面配对流程会向此设备授予完整主机权限。请核对来源并选择连接地址。'),
+          ),
+          for (final endpoint in invite.endpoints)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(endpoint),
+              child: Text('配对 ${endpoint.origin}'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || endpoint == null) return;
+    setState(() => _submitting = true);
+    try {
+      final paired = await widget.exchange(invite, endpoint);
+      final node = await widget.onDesktopPaired!(paired);
+      if (mounted) Navigator.of(context).pop(node);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errorText = error is MobileDesktopPairingException
+            ? error.message
+            : '设备凭据未能保存。请在桌面设备列表中检查授权并重新扫码。';
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -281,7 +347,7 @@ class _AddXConnectHostDialogState extends State<_AddXConnectHostDialog> {
               icon: const Icon(Icons.qr_code_scanner),
               label: const Text('扫描主机配置码'),
             ),
-            const Text('主机配置码用于填写地址。连接前需要主机为此设备签发的 DSH 凭据。'),
+            const Text('支持 DSH 桌面局域网配对码。主机配置码可填入手动连接地址。'),
             TextField(
               key: const Key('mobile_pairing_payload_input'),
               controller: _pairingController,
