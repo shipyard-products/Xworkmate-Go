@@ -105,21 +105,18 @@ class MobileAccountClient {
     return uri.path;
   }
 
-  Future<(String, String)> readDeviceRequest(String scanned) async {
+  Future<String> readDeviceRequest(String scanned) async {
     final path = deviceRequestPath(scanned);
     if (path == null) throw const _OAuthFailure('请扫描 Accounts 登录授权二维码。');
     final token = await accessToken();
     if (token == null) throw const _OAuthFailure('请先登录 Accounts。');
     final result = await _request('GET', path, token: token);
-    final code = result['user_code'];
     if (result['client_id'] != 'xworkmate-go' ||
         result['client_name'] != 'XWorkmate Go' ||
-        result['status'] != 'pending' ||
-        code is! String ||
-        !RegExp(r'^[0-9A-F]{8}$').hasMatch(code)) {
+        result['status'] != 'pending') {
       throw const _OAuthFailure('登录请求已处理或不适用于 XWorkmate Go。');
     }
-    return (path, code);
+    return path;
   }
 
   Future<void> decideDeviceRequest(
@@ -351,9 +348,10 @@ class _MobileAccountButtonState extends State<MobileAccountButton> {
   Future<void> _scanLogin() async {
     final scanned = await scanMobileQrCode(context);
     if (!mounted || scanned == null) return;
-    final (path, code) = await widget.client.readDeviceRequest(scanned);
+    final path = await widget.client.readDeviceRequest(scanned);
     if (!mounted) return;
     var typed = '';
+    final codeFormat = RegExp(r'^[0-9A-F]{8}$');
     final decision = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -371,13 +369,13 @@ class _MobileAccountButtonState extends State<MobileAccountButton> {
               child: const Text('取消'),
             ),
             TextButton(
-              onPressed: typed == code
+              onPressed: codeFormat.hasMatch(typed)
                   ? () => Navigator.pop(context, false)
                   : null,
               child: const Text('拒绝'),
             ),
             FilledButton(
-              onPressed: typed == code
+              onPressed: codeFormat.hasMatch(typed)
                   ? () => Navigator.pop(context, true)
                   : null,
               child: const Text('授权登录'),
