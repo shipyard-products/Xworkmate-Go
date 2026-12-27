@@ -646,8 +646,9 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
                           ),
                           onTap: () {
                             setState(() => _openedSession = session);
-                            if (_remote != null)
+                            if (_remote != null) {
                               unawaited(_rememberSession(session));
+                            }
                           },
                         ),
                       );

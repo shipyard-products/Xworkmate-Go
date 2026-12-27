@@ -58,6 +58,14 @@ class _RecoveryHost extends MobileRemoteSessionApi {
       'lastSeq': 4,
       'items': [
         {'role': 'assistant', 'text': 'Authoritative history'},
+        {
+          'kind': 'workflow',
+          'workflow': {
+            'id': 'run-one',
+            'name': 'History workflow',
+            'status': 'running',
+          },
+        },
       ],
     };
   }
@@ -66,7 +74,15 @@ class _RecoveryHost extends MobileRemoteSessionApi {
   Stream<Map<String, dynamic>> events(String sessionId, int cursor) {
     expect(sessionId, 'existing');
     expect(cursor, 4);
-    return StreamController<Map<String, dynamic>>().stream;
+    final events = StreamController<Map<String, dynamic>>();
+    events.add({
+      'type': 'session/workflow-runs',
+      'sessionId': sessionId,
+      'runs': [
+        {'id': 'run-one', 'name': 'Live workflow', 'status': 'completed'},
+      ],
+    });
+    return events.stream;
   }
 }
 
@@ -111,6 +127,8 @@ void main() {
     await tester.tap(find.byKey(const Key('mobile_session_card_existing')));
     await tester.pumpAndSettle();
     expect(find.text('Authoritative history'), findsOneWidget);
+    expect(find.text('Live workflow'), findsOneWidget);
+    expect(find.text('History workflow'), findsNothing);
     expect(jsonDecode((await store.read(MobileWorkspaceShell.recoveryKey))!), {
       'hostId': host.id,
       'sessionId': 'existing',

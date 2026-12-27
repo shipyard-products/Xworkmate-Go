@@ -196,6 +196,7 @@ class _MobileRemoteSessionState extends State<MobileRemoteSession> {
                 setState(
                   () => _workflowRuns = runs
                       .whereType<Map<String, dynamic>>()
+                      .where((run) => run['id'] is String)
                       .toList(),
                 );
               }
