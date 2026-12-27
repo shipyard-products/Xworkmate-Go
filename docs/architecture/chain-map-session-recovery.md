@@ -33,3 +33,9 @@ Repo chain: `xworkmate-app` ↔ `xworkmate-bridge` ↔ `DSH Host` (`dsh-pty-proc
 
 ### S3: QMD Historical Context Continuation
 - QMD synchronized task records are immutable historical sources. Selecting a QMD record loads its briefing as historical context for a new session draft; it does not mutate the QMD archive or resurrect an unrelated process.
+
+### S4: Desktop LAN DSH v2
+
+- The Desktop mobile panel advertises a LAN origin and a pairing ticket in its existing `dshpair://v1` code. Go asks the user to confirm the selected local address and the full-device permission issued by the current Desktop.
+- Enrollment is scoped to a literal private IPv4 origin. Go stores the resulting device credential and key together in platform secure storage. The host catalog contains the origin and instance identifier. Sign-out removes the per-host credential.
+- The app opens native DSH sessions with the paired v2 transport. The Desktop WebView remains available only on the existing HTTPS host path. A reconnect uses the current session cursor, and cold start reopens only a session listed by the same authenticated Desktop instance.

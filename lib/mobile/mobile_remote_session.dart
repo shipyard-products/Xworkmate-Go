@@ -4,45 +4,99 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'mobile_dsh_v2.dart';
+import 'mobile_host_catalog.dart';
 import 'mobile_session_models.dart';
 import 'mobile_workflow_runs.dart';
 
 class MobileRemoteSessionApi {
-  MobileRemoteSessionApi(this.endpoint, this.token);
+  MobileRemoteSessionApi(this.endpoint, this.token, {this.protocol}) {
+    if (endpoint.scheme == 'http' && protocol != null) {
+      _http.findProxy = (_) => 'DIRECT';
+    }
+  }
 
   final Uri endpoint;
   final String token;
+  final MobileDshV2? protocol;
   final _http = HttpClient()..connectionTimeout = const Duration(seconds: 10);
 
   void close() => _http.close(force: true);
 
-  Future<HttpClientResponse> _request(
+  Future<(HttpClientResponse, MobileDshV2Request?)> _request(
     String path, {
     Map<String, String> query = const {},
     Map<String, Object?>? body,
     int? cursor,
   }) async {
-    final uri = endpoint.replace(
-      path:
-          '${endpoint.path.replaceFirst(RegExp(r'/+$'), '')}/api/mobile/v1/$path',
-      queryParameters: query,
+    if (endpoint.scheme != 'https' &&
+        (protocol == null || !isDesktopLanEndpoint(endpoint))) {
+      throw const FormatException('该主机连接需要 HTTPS 或 DSH v2');
+    }
+    final apiPath = '/api/mobile/v1/$path';
+    final parameters = {
+      ...query,
+      if (cursor != null && protocol != null) 'lastSeq': cursor.toString(),
+    };
+    final uri = Uri(
+      scheme: endpoint.scheme,
+      host: endpoint.host,
+      port: endpoint.hasPort ? endpoint.port : null,
+      path: '${endpoint.path.replaceFirst(RegExp(r'/+$'), '')}$apiPath',
+      queryParameters: parameters.isEmpty ? null : parameters,
     );
-    final request = await _http.openUrl(body == null ? 'GET' : 'POST', uri);
+    final method = body == null ? 'GET' : 'POST';
+    final signed = await protocol?.prepare(
+      method: method,
+      path: apiPath,
+      query: uri.hasQuery ? '?${uri.query}' : '',
+      body: body,
+    );
+    final request = await _http.openUrl(method, uri);
+    signed?.headers.forEach(request.headers.set);
     request.followRedirects = false;
-    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-    if (cursor != null) {
+    if (signed == null) {
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    } else {
+      request.headers.set('X-Dsh-Device-Credential', token);
+    }
+    if (cursor != null)
+      request.headers.set(HttpHeaders.acceptHeader, 'text/event-stream');
+    if (cursor != null && signed == null) {
       request.headers.set('Last-Event-ID', '${query['sessionId']}:$cursor');
     }
     if (body != null) {
       request.headers.contentType = ContentType.json;
-      request.write(jsonEncode(body));
+      if (signed == null) {
+        request.write(jsonEncode(body));
+      } else {
+        request.add(signed.bytes);
+      }
     }
     final response = await request.close().timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) {
-      unawaited(response.drain<void>());
+      if (signed != null && response.statusCode == 400) {
+        final text = await response
+            .transform(utf8.decoder)
+            .join()
+            .timeout(const Duration(seconds: 5));
+        if (text.length < 2048) {
+          try {
+            final result = jsonDecode(text);
+            final error = result is Map ? result['error'] : null;
+            if (error is Map && error['code'] == 'e2ee-clock-skew') {
+              throw const HttpException('设备时间与桌面时间不同步，请校准后重试');
+            }
+          } on FormatException {
+            // Some intermediaries return a non-JSON error document.
+          }
+        }
+      } else {
+        unawaited(response.drain<void>());
+      }
       throw HttpException('主机请求失败 (${response.statusCode})');
     }
-    return response;
+    return (response, signed);
   }
 
   Future<Map<String, dynamic>> get(
@@ -50,8 +104,8 @@ class MobileRemoteSessionApi {
     Map<String, String> query = const {},
     Map<String, Object?>? body,
   }) async {
-    final response = await _request(path, query: query, body: body);
-    final value =
+    final (response, signed) = await _request(path, query: query, body: body);
+    final wire =
         jsonDecode(
               await utf8.decoder
                   .bind(response)
@@ -59,6 +113,9 @@ class MobileRemoteSessionApi {
                   .timeout(const Duration(seconds: 15)),
             )
             as Map<String, dynamic>;
+    final value = signed == null
+        ? wire
+        : await protocol!.response(signed, wire);
     if (value['ok'] != true) throw const FormatException('主机未确认操作');
     return value;
   }
@@ -84,12 +141,12 @@ class MobileRemoteSessionApi {
   }
 
   Stream<Map<String, dynamic>> events(String sessionId, int cursor) async* {
-    final response = await _request(
+    final (response, signed) = await _request(
       'session/stream',
       query: {'sessionId': sessionId},
       cursor: cursor,
     );
-    if (response.headers.value('x-dsh-proto') == '2') {
+    if ((response.headers.value('x-dsh-proto') == '2') != (signed != null)) {
       final subscription = response.listen((_) {});
       await subscription.cancel();
       throw const _UnsupportedSessionStream();
@@ -99,13 +156,19 @@ class MobileRemoteSessionApi {
         .transform(const LineSplitter())
         .timeout(const Duration(seconds: 45));
     final frame = <String>[];
+    var frameNumber = 0;
     await for (final line in lines) {
       if (line.startsWith('data:')) {
         frame.add(line.substring(5).trimLeft());
       } else if (line.isEmpty && frame.isNotEmpty) {
         final data = jsonDecode(frame.join('\n'));
         frame.clear();
-        if (data is Map<String, dynamic>) yield data;
+        if (data is! Map<String, dynamic>) {
+          throw const FormatException('无效的会话流帧');
+        }
+        yield signed == null
+            ? data
+            : await protocol!.event(signed, data, ++frameNumber);
       }
     }
   }
@@ -237,7 +300,7 @@ class _MobileRemoteSessionState extends State<MobileRemoteSession> {
           }
         }
       } on _UnsupportedSessionStream {
-        if (mounted) setState(() => _status = '主机要求加密会话流，当前客户端尚未接入');
+        if (mounted) setState(() => _status = '主机会话流与设备凭据的协议不一致');
         return;
       } on HttpException catch (error) {
         if (mounted) setState(() => _status = error.message);

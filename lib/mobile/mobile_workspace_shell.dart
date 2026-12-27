@@ -9,6 +9,8 @@ import '../shell/shell_webview_page.dart';
 import 'mobile_host_catalog.dart';
 import 'mobile_host_sheets.dart';
 import 'mobile_account_button.dart';
+import 'mobile_desktop_pairing.dart';
+import 'mobile_dsh_v2.dart';
 import 'mobile_remote_session.dart';
 import 'mobile_session_canvas.dart';
 import 'mobile_session_models.dart';
@@ -51,6 +53,7 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
   final TextEditingController _homeComposerController = TextEditingController();
   MobileSessionSummary? _openedSession;
   MobileRemoteSessionApi? _remote;
+  bool _lanReady = false;
   String? _remoteError;
   int _hostGeneration = 0;
   bool _creating = false;
@@ -87,6 +90,7 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
     _remote?.close();
     setState(() {
       _remote = null;
+      _lanReady = false;
       _remoteError = null;
       _openedSession = null;
       _showFullDshWebView = false;
@@ -94,6 +98,26 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
           .where((item) => item.hostId == host.id)
           .toList();
     });
+    if (host.desktopInstanceId != null) {
+      widget.supervisor.disconnectMobile();
+      final credential = await _catalog.readDesktopLanCredential(host.id);
+      if (!mounted || generation != _hostGeneration) return;
+      if (credential == null) {
+        setState(() => _remoteError = '桌面配对凭据缺失，请重新扫码。');
+        return;
+      }
+      final remote = MobileRemoteSessionApi(
+        host.endpointUri,
+        credential.token,
+        protocol: MobileDshV2(
+          deviceKey: credential.deviceKey,
+          keyId: credential.keyId,
+        ),
+      );
+      setState(() => _remote = remote);
+      await _refreshSessions(restoreSession: restoreSession);
+      return;
+    }
     widget.supervisor.connectMobileEndpoint(host.endpointUri);
     final token = await _catalog.readHostToken(host.id);
     if (!mounted ||
@@ -120,6 +144,7 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
         setState(() {
           _sessions = sessions;
           _remoteError = null;
+          _lanReady = host.desktopInstanceId != null;
           _openedSession ??= recovered;
         });
       }
@@ -180,10 +205,36 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
     final added = await showAddXConnectHostDialog(
       context: context,
       catalog: _catalog,
+      onDesktopPaired: _saveDesktopPairing,
     );
     if (added != null && mounted) {
       await _connectHost(added);
     }
+  }
+
+  Future<XConnectHostNode> _saveDesktopPairing(
+    MobileDesktopPairingResult result,
+  ) async {
+    final remote = MobileRemoteSessionApi(
+      result.endpoint,
+      result.credential,
+      protocol: MobileDshV2(deviceKey: result.deviceKey, keyId: result.keyId),
+    );
+    try {
+      await remote.sessions(result.hostInstanceId);
+    } finally {
+      remote.close();
+    }
+    return _catalog.addDesktopLanHost(
+      name: result.name,
+      endpoint: result.endpoint,
+      instanceId: result.hostInstanceId,
+      credential: (
+        token: result.credential,
+        deviceKey: result.deviceKey,
+        keyId: result.keyId,
+      ),
+    );
   }
 
   Future<void> _selectHost(XConnectHostNode node) async {
@@ -195,6 +246,7 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
     ++_hostGeneration;
     _remote?.close();
     _remote = null;
+    _lanReady = false;
     widget.supervisor.disconnectMobile();
     final clearRecovery = _rememberSession(null);
     await _catalog.signOutAndDisconnect();
@@ -288,11 +340,12 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
       builder: (context, _) {
         final runtimeState = widget.supervisor.state;
         final activeHost = _catalog.activeHost;
-        final isConnected =
+        final webEndpointReady =
             runtimeState.phase == DshRuntimePhase.ready &&
             runtimeState.endpointUri != null;
+        final isConnected = webEndpointReady || _lanReady;
 
-        if (_showFullDshWebView && isConnected) {
+        if (_showFullDshWebView && webEndpointReady) {
           return Scaffold(
             key: const Key('mobile_workspace_shell'),
             appBar: AppBar(
@@ -373,7 +426,7 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
             ),
             actions: <Widget>[
               MobileAccountButton(onSignedOut: _signOutAndDisconnect),
-              if (isConnected)
+              if (webEndpointReady)
                 IconButton(
                   key: const Key('mobile_open_dsh_webview'),
                   tooltip: '打开 DSH 完整面板',
@@ -426,14 +479,15 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
               ),
               const SizedBox(height: 16),
               Text(
-                '通过 Xconnect-one 连接远端工作区',
+                '连接桌面或远端工作区',
                 style: theme.textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
-                runtimeState.errorMessage ??
-                    '当前处于未登录/未连接状态。请配对桌面端或云端 Xconnect-one HTTPS 节点以查看会话、审批门禁与 PTY 终端。',
+                _remoteError ??
+                    runtimeState.errorMessage ??
+                    '在同一局域网扫描 DSH 桌面配对码，或添加 Xconnect-one HTTPS 主机。',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -444,8 +498,15 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
                 key: const Key('mobile_add_host_button'),
                 onPressed: _openAddHostDialog,
                 icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('配对 Xconnect-one 节点'),
+                label: const Text('扫码或添加主机'),
               ),
+              if (_remoteError != null &&
+                  _catalog.activeHost?.desktopInstanceId != null)
+                TextButton(
+                  onPressed: () =>
+                      unawaited(_connectHost(_catalog.activeHost!)),
+                  child: const Text('重试连接桌面'),
+                ),
             ],
           ),
         ),
@@ -484,7 +545,10 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
                 children: <Widget>[
                   Chip(
                     avatar: const Icon(Icons.lock_outline, size: 16),
-                    label: Text(runtimeState.endpointUri!.host),
+                    label: Text(
+                      activeHost?.endpointUri.host ??
+                          runtimeState.endpointUri!.host,
+                    ),
                   ),
                   if (activeHost != null)
                     Chip(label: Text('权限: ${activeHost.permissionTier.label}')),

@@ -22,6 +22,46 @@ class _InMemoryShellSecureStore implements ShellSecureStore {
 }
 
 void main() {
+  test('Desktop LAN keys stay scoped across reload and sign out', () async {
+    final store = _InMemoryShellSecureStore();
+    final catalog = MobileHostCatalogController(secureStore: store);
+    final reloaded = MobileHostCatalogController(secureStore: store);
+    addTearDown(catalog.dispose);
+    addTearDown(reloaded.dispose);
+    final endpoint = Uri.parse('http://192.168.1.22:6768');
+    const credential = (
+      token: 'test-device-credential',
+      deviceKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      keyId: '0123456789abcdef',
+    );
+    final node = await catalog.addDesktopLanHost(
+      name: 'Desktop',
+      endpoint: endpoint,
+      instanceId: 'test-host',
+      credential: credential,
+    );
+    expect(node.toJson().values, isNot(contains(credential.deviceKey)));
+    expect(await catalog.readHostToken(node.id), isNull);
+    await reloaded.load();
+    expect(reloaded.activeHost?.id, node.id);
+    expect(await reloaded.readDesktopLanCredential(node.id), credential);
+    await reloaded.signOutAndDisconnect();
+    expect(await reloaded.readDesktopLanCredential(node.id), isNull);
+  });
+
+  test('Desktop LAN origin validation limits pairing to private IPv4', () {
+    expect(isDesktopLanEndpoint(Uri.parse('http://10.0.0.5:6768')), isTrue);
+    for (final origin in [
+      'http://8.8.8.8:6768',
+      'http://127.0.0.1:6768',
+      'http://host.example:6768',
+      'http://192.168.1.22:6768/path',
+      'http://192.168.1.22:6768/?x=1',
+    ]) {
+      expect(isDesktopLanEndpoint(Uri.parse(origin)), isFalse, reason: origin);
+    }
+  });
+
   testWidgets(
     'unsupported QR types explain separate enrollment without opening a connection',
     (tester) async {

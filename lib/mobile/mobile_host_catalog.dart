@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -57,6 +58,30 @@ MobileEndpointValidation validateMobileHostEndpoint(Uri? uri) {
   }
   return const MobileEndpointValidation.valid();
 }
+
+/// Desktop QR enrollment is limited to literal, local IPv4 origins.
+bool isDesktopLanEndpoint(Uri? uri) {
+  if (uri == null ||
+      (uri.scheme != 'http' && uri.scheme != 'https') ||
+      !uri.hasPort ||
+      uri.port <= 0 ||
+      uri.port > 65535 ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      (uri.path.isNotEmpty && uri.path != '/')) {
+    return false;
+  }
+  final address = InternetAddress.tryParse(uri.host);
+  if (address == null || address.type != InternetAddressType.IPv4) return false;
+  final bytes = address.rawAddress;
+  return bytes[0] == 10 ||
+      (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+      (bytes[0] == 192 && bytes[1] == 168) ||
+      (bytes[0] == 169 && bytes[1] == 254);
+}
+
+typedef MobileLanCredential = ({String token, String deviceKey, String keyId});
 
 /// Parsed pairing payload from an Xconnect-one QR code or JSON invite.
 @immutable
@@ -144,6 +169,7 @@ class XConnectHostNode {
     required this.name,
     required this.endpointUri,
     this.xconnectNodeId,
+    this.desktopInstanceId,
     this.permissionTier = MobilePermissionTier.approve,
     this.latencyMs,
     this.lastConnectedAt,
@@ -153,6 +179,7 @@ class XConnectHostNode {
   final String name;
   final Uri endpointUri;
   final String? xconnectNodeId;
+  final String? desktopInstanceId;
   final MobilePermissionTier permissionTier;
   final int? latencyMs;
   final DateTime? lastConnectedAt;
@@ -170,6 +197,7 @@ class XConnectHostNode {
       name: name ?? this.name,
       endpointUri: endpointUri ?? this.endpointUri,
       xconnectNodeId: xconnectNodeId ?? this.xconnectNodeId,
+      desktopInstanceId: desktopInstanceId,
       permissionTier: permissionTier ?? this.permissionTier,
       latencyMs: latencyMs ?? this.latencyMs,
       lastConnectedAt: lastConnectedAt ?? this.lastConnectedAt,
@@ -182,6 +210,7 @@ class XConnectHostNode {
     'endpoint': endpointUri.toString(),
     if (xconnectNodeId != null && xconnectNodeId!.isNotEmpty)
       'xconnectNodeId': xconnectNodeId,
+    if (desktopInstanceId != null) 'desktopInstanceId': desktopInstanceId,
     'permissionTier': permissionTier.wireName,
     if (latencyMs != null) 'latencyMs': latencyMs,
     if (lastConnectedAt != null)
@@ -192,10 +221,11 @@ class XConnectHostNode {
     final id = (json['id'] as String?)?.trim() ?? '';
     final name = (json['name'] as String?)?.trim() ?? '';
     final endpoint = Uri.tryParse((json['endpoint'] as String?)?.trim() ?? '');
-    if (id.isEmpty ||
-        name.isEmpty ||
-        !validateMobileHostEndpoint(endpoint).isValid ||
-        endpoint == null) {
+    final desktopInstanceId = json['desktopInstanceId'] as String?;
+    final endpointAllowed = desktopInstanceId == null
+        ? validateMobileHostEndpoint(endpoint).isValid
+        : desktopInstanceId.isNotEmpty && isDesktopLanEndpoint(endpoint);
+    if (id.isEmpty || name.isEmpty || !endpointAllowed || endpoint == null) {
       return null;
     }
     return XConnectHostNode(
@@ -203,6 +233,7 @@ class XConnectHostNode {
       name: name,
       endpointUri: endpoint,
       xconnectNodeId: (json['xconnectNodeId'] as String?)?.trim(),
+      desktopInstanceId: desktopInstanceId,
       permissionTier: MobilePermissionTier.parse(
         json['permissionTier'] as String?,
       ),
@@ -336,7 +367,9 @@ class MobileHostCatalogController extends ChangeNotifier {
     }
     final normalizedEndpoint = _canonicalEndpoint(endpointUri);
     final existingIndex = _hosts.indexWhere(
-      (host) => _canonicalEndpoint(host.endpointUri) == normalizedEndpoint,
+      (host) =>
+          host.desktopInstanceId == null &&
+          _canonicalEndpoint(host.endpointUri) == normalizedEndpoint,
     );
     final existing = existingIndex < 0 ? null : _hosts[existingIndex];
     final normalizedName = name.trim().isEmpty ? endpointUri.host : name.trim();
@@ -372,6 +405,78 @@ class MobileHostCatalogController extends ChangeNotifier {
     return node;
   }
 
+  String _lanCredentialKey(String hostId) => 'xworkmate.mobile.lan.$hostId';
+
+  Future<XConnectHostNode> addDesktopLanHost({
+    required String name,
+    required Uri endpoint,
+    required String instanceId,
+    required MobileLanCredential credential,
+  }) async {
+    if (!isDesktopLanEndpoint(endpoint) ||
+        instanceId.isEmpty ||
+        credential.token.isEmpty ||
+        !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(credential.deviceKey) ||
+        !RegExp(r'^[0-9a-f]{16}$').hasMatch(credential.keyId)) {
+      throw ArgumentError('Invalid Desktop LAN pairing result.');
+    }
+    final index = _hosts.indexWhere(
+      (host) => host.desktopInstanceId == instanceId,
+    );
+    final node = XConnectHostNode(
+      id: index < 0 ? _idGenerator() : _hosts[index].id,
+      name: name.trim().isEmpty ? endpoint.host : name.trim(),
+      endpointUri: _canonicalEndpoint(endpoint),
+      desktopInstanceId: instanceId,
+      permissionTier: MobilePermissionTier.full,
+      lastConnectedAt: DateTime.now().toUtc(),
+    );
+    await _secureStore.write(
+      _lanCredentialKey(node.id),
+      jsonEncode({
+        'token': credential.token,
+        'deviceKey': credential.deviceKey,
+        'keyId': credential.keyId,
+      }),
+    );
+    if (index < 0) {
+      _hosts.add(node);
+    } else {
+      _hosts[index] = node;
+    }
+    _activeHostId = node.id;
+    await _persistCatalog();
+    notifyListeners();
+    return node;
+  }
+
+  Future<MobileLanCredential?> readDesktopLanCredential(String hostId) async {
+    if (!_hosts.any(
+      (host) => host.id == hostId && host.desktopInstanceId != null,
+    )) {
+      return null;
+    }
+    final raw = await _secureStore.read(_lanCredentialKey(hostId));
+    if (raw == null) return null;
+    try {
+      final value = jsonDecode(raw);
+      if (value is Map) {
+        final token = value['token'];
+        final key = value['deviceKey'];
+        final keyId = value['keyId'];
+        if (token is String &&
+            token.isNotEmpty &&
+            key is String &&
+            keyId is String) {
+          return (token: token, deviceKey: key, keyId: keyId);
+        }
+      }
+    } on FormatException {
+      debugPrint('Saved Desktop LAN credentials could not be decoded.');
+    }
+    return null;
+  }
+
   /// Selects an existing host as the active remote target.
   Future<void> selectHost(String hostId) async {
     if (!_hosts.any((host) => host.id == hostId)) {
@@ -396,6 +501,7 @@ class MobileHostCatalogController extends ChangeNotifier {
       _activeHostId = _hosts.isEmpty ? null : _hosts.first.id;
     }
     await _secureStore.delete('$_tokenPrefix$hostId');
+    await _secureStore.delete(_lanCredentialKey(hostId));
     await _persistCatalog();
     recordDiagnostic(
       hostId: hostId,
@@ -423,6 +529,9 @@ class MobileHostCatalogController extends ChangeNotifier {
     if (host == null) {
       return false;
     }
+    if (host.desktopInstanceId != null) {
+      return await readDesktopLanCredential(host.id) != null;
+    }
     final token = await readHostToken(host.id);
     return token != null && token.isNotEmpty;
   }
@@ -431,6 +540,7 @@ class MobileHostCatalogController extends ChangeNotifier {
   Future<void> signOutAndDisconnect() async {
     for (final host in _hosts) {
       await _secureStore.delete('$_tokenPrefix${host.id}');
+      await _secureStore.delete(_lanCredentialKey(host.id));
     }
     _activeHostId = null;
     await _secureStore.delete(activeHostStorageKey);
