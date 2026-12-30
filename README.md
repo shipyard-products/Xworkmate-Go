@@ -1,4 +1,4 @@
-# XWorkmate Go
+# XWorkmate
 
 iOS and Android client for XWorkmate remote workspaces.
 

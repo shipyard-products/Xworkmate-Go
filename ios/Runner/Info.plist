@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>XWorkmate Go</string>
+	<string>XWorkmate</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -17,7 +17,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>XWorkmate Go</string>
+	<string>XWorkmate</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,7 +31,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>XWorkmate Go uses the local network to connect to a remote host that you select.</string>
+	<string>XWorkmate uses the local network to connect to a remote host that you select.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>XWorkmate requires photo library access to let you select and upload images as attachments.</string>
 	<key>UIApplicationSceneManifest</key>
