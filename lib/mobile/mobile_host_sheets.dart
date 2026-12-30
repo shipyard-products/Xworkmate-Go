@@ -32,11 +32,12 @@ Future<void> showMobileHostCatalogSheet({
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Text(
-                      'Xconnect-one 远端节点',
-                      style: Theme.of(context).textTheme.titleMedium,
+                    Expanded(
+                      child: Text(
+                        'Xconnect-one 远端节点',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
-                    const Spacer(),
                     IconButton(
                       key: const Key('mobile_diagnostics_button'),
                       tooltip: '连接诊断日志',
