@@ -132,7 +132,7 @@ class _XWorkmateShellAppState extends State<XWorkmateShellApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'XWorkmate Go',
+      title: 'XWorkmate',
       debugShowCheckedModeBanner: false,
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         GlobalMaterialLocalizations.delegate,
