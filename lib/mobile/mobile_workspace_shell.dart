@@ -281,8 +281,11 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
 
         return Scaffold(
           key: const Key('mobile_workspace_shell'),
+          backgroundColor: Theme.of(context).colorScheme.surface,
           appBar: AppBar(
-            titleSpacing: 12,
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            scrolledUnderElevation: 0,
+            titleSpacing: 16,
             title: InkWell(
               key: const Key('mobile_host_switcher'),
               borderRadius: BorderRadius.circular(12),
@@ -305,10 +308,7 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        activeHost?.name ??
-                            (isConnected
-                                ? runtimeState.endpointUri!.host
-                                : '未连接 Xconnect-one 节点'),
+                        activeHost?.name ?? (isConnected ? '远程主机' : '未连接主机'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -321,6 +321,12 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
             ),
             actions: <Widget>[
               MobileAccountButton(onSignedOut: _signOutAndDisconnect),
+              IconButton(
+                key: const Key('mobile_add_host_toolbar'),
+                tooltip: '添加主机',
+                icon: const Icon(Icons.add),
+                onPressed: _openAddHostDialog,
+              ),
               if (isConnected)
                 IconButton(
                   key: const Key('mobile_open_dsh_webview'),
@@ -358,43 +364,60 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
     DshRuntimeState runtimeState,
   ) {
     final theme = Theme.of(context);
-    return Center(
+    return SafeArea(
       key: const Key('shell_disconnected_view'),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
+      child: Center(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(
-                Icons.hub_outlined,
-                size: 52,
-                color: theme.colorScheme.primary,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(32),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
               ),
-              const SizedBox(height: 16),
-              Text(
-                '通过 Xconnect-one 连接远端工作区',
-                style: theme.textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                runtimeState.errorMessage ??
-                    '当前处于未登录/未连接状态。请配对桌面端或云端 Xconnect-one HTTPS 节点以查看会话、审批门禁与 PTY 终端。',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: CircleAvatar(
+                        radius: 28,
+                        backgroundColor: theme.colorScheme.primaryContainer,
+                        foregroundColor: theme.colorScheme.onPrimaryContainer,
+                        child: const Icon(Icons.devices_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      '连接工作区',
+                      key: const Key('mobile_home_title'),
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      runtimeState.errorMessage ??
+                          '配对 Xconnect-one 主机，继续远程会话、处理审批或打开终端。',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton.icon(
+                      key: const Key('mobile_add_host_button'),
+                      onPressed: _openAddHostDialog,
+                      icon: const Icon(Icons.qr_code_scanner),
+                      label: const Text('配对 Xconnect-one 节点'),
+                    ),
+                  ],
                 ),
-                textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                key: const Key('mobile_add_host_button'),
-                onPressed: _openAddHostDialog,
-                icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('配对 Xconnect-one 节点'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -426,20 +449,26 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
             children: <Widget>[
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  Chip(
-                    avatar: const Icon(Icons.lock_outline, size: 16),
-                    label: Text(runtimeState.endpointUri!.host),
-                  ),
-                  if (activeHost != null)
-                    Chip(label: Text('权限: ${activeHost.permissionTier.label}')),
-                  Chip(label: Text(_themePreset.label)),
-                ],
+              Text(
+                '工作区',
+                key: const Key('mobile_home_title'),
+                style: theme.textTheme.headlineLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 6),
+              Text(
+                [
+                  runtimeState.endpointUri!.host,
+                  if (activeHost != null) activeHost.permissionTier.label,
+                  if (_themePreset != MobileThemePreset.auto)
+                    _themePreset.label,
+                ].join(' · '),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 20),
               Column(
                 key: const Key('mobile_needs_you_section'),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -451,22 +480,14 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
                         style: theme.textTheme.titleSmall,
                       ),
                       const SizedBox(width: 8),
-                      Badge(label: Text('${pendingNeedsYou.length}')),
+                      if (pendingNeedsYou.isNotEmpty)
+                        Badge(label: Text('${pendingNeedsYou.length}')),
+                      if (pendingNeedsYou.isEmpty)
+                        Text('暂无', style: theme.textTheme.bodySmall),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  if (pendingNeedsYou.isEmpty)
-                    Card(
-                      elevation: 0,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Text(
-                          '当前节点没有阻塞审批或 Agent 提问。',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ),
-                    )
-                  else
+                  if (pendingNeedsYou.isNotEmpty)
                     ...pendingNeedsYou.map((item) {
                       return Card(
                         key: Key('mobile_needs_you_card_${item.id}'),
@@ -533,10 +554,7 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          '活跃会话 & AgentTeams',
-                          style: theme.textTheme.titleSmall,
-                        ),
+                        child: Text('远程会话', style: theme.textTheme.titleLarge),
                       ),
                       if (_remote != null)
                         IconButton(
@@ -561,39 +579,10 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
                     )
                   else
                     ...hostSessions.map((session) {
-                      return Card(
+                      return _MobileSessionRow(
                         key: Key('mobile_session_card_${session.id}'),
-                        elevation: 0,
-                        margin: const EdgeInsets.only(bottom: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
-                        ),
-                        child: ListTile(
-                          title: Text(session.title),
-                          subtitle: Text(
-                            '${session.workspace} · ${session.agentKind} · ${session.status.label}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              if (session.changedFilesCount > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: Text(
-                                    'Δ${session.changedFilesCount}',
-                                    style: theme.textTheme.labelSmall,
-                                  ),
-                                ),
-                              const Icon(Icons.chevron_right),
-                            ],
-                          ),
-                          onTap: () => setState(() => _openedSession = session),
-                        ),
+                        session: session,
+                        onTap: () => setState(() => _openedSession = session),
                       );
                     }),
                 ],
@@ -605,10 +594,12 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
           top: false,
           child: Container(
             key: const Key('mobile_composer_bar'),
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: theme.colorScheme.outlineVariant),
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            padding: const EdgeInsetsDirectional.only(start: 16, end: 5),
+            decoration: ShapeDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
+              shape: StadiumBorder(
+                side: BorderSide(color: theme.colorScheme.outlineVariant),
               ),
             ),
             child: Row(
@@ -619,14 +610,9 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
                     controller: _homeComposerController,
                     onSubmitted: (_) => _submitQuickPrompt(),
                     decoration: InputDecoration(
-                      hintText: '向当前 Xconnect-one 节点发起任务或 / 指令...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
+                      hintText: '发起任务或输入 / 指令',
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
                 ),
@@ -643,6 +629,101 @@ class _MobileWorkspaceShellState extends State<MobileWorkspaceShell> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MobileSessionRow extends StatelessWidget {
+  const _MobileSessionRow({
+    super.key,
+    required this.session,
+    required this.onTap,
+  });
+
+  final MobileSessionSummary session;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final (icon, background, foreground) = switch (session.status) {
+      MobileSessionStatus.running => (
+        Icons.play_arrow_rounded,
+        colors.primaryContainer,
+        colors.onPrimaryContainer,
+      ),
+      MobileSessionStatus.needsInput => (
+        Icons.chat_bubble_outline_rounded,
+        colors.tertiaryContainer,
+        colors.onTertiaryContainer,
+      ),
+      MobileSessionStatus.idle => (
+        Icons.terminal_rounded,
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+      ),
+      MobileSessionStatus.error => (
+        Icons.error_outline_rounded,
+        colors.errorContainer,
+        colors.onErrorContainer,
+      ),
+    };
+
+    return ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+      leading: CircleAvatar(
+        radius: 22,
+        backgroundColor: background,
+        foregroundColor: foreground,
+        child: Icon(icon, size: 21),
+      ),
+      title: Text(
+        session.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (session.lastMessagePreview.trim().isNotEmpty)
+            Text(
+              session.lastMessagePreview,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          Text(
+            '${session.workspace} · ${session.agentKind} · ${session.status.label}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+      isThreeLine: session.lastMessagePreview.trim().isNotEmpty,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (session.changedFilesCount > 0)
+            Text(
+              'Δ${session.changedFilesCount}',
+              style: theme.textTheme.labelSmall,
+            ),
+          if (session.unreadCount > 0)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 6),
+              child: Badge(label: Text('${session.unreadCount}')),
+            ),
+          const Icon(Icons.chevron_right, size: 18),
+        ],
+      ),
+      onTap: onTap,
     );
   }
 }

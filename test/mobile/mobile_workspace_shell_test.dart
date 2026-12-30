@@ -28,6 +28,10 @@ void main() {
     testWidgets(
       'shows disconnected view inside mobile shell when no host is configured',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
         final supervisor = DshRuntimeSupervisor(
           config: const DshRuntimeConfig(
             isMobilePlatform: true,
@@ -59,12 +63,23 @@ void main() {
         );
         expect(find.byKey(const Key('mobile_add_host_button')), findsOneWidget);
         expect(find.byKey(const Key('shell_webview')), findsNothing);
+        await expectLater(
+          find.byKey(const Key('mobile_workspace_shell')),
+          matchesGoldenFile('goldens/mobile_home_disconnected.png'),
+        );
+        await tester.tap(find.byKey(const Key('mobile_add_host_toolbar')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('mobile_add_host_dialog')), findsOneWidget);
       },
     );
 
     testWidgets(
-      'renders Orca-style Needs You home, host switcher, and session canvas when connected',
+      'shows session previews and keeps approval and host switching available',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
         final store = _FakeSecureStore();
         final catalog = MobileHostCatalogController(secureStore: store);
         addTearDown(catalog.dispose);
@@ -134,6 +149,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.byKey(const Key('mobile_home_title')), findsOneWidget);
+        expect(find.text(sessions.single.lastMessagePreview), findsOneWidget);
+
         // Home sections present
         expect(find.byKey(const Key('mobile_orca_home')), findsOneWidget);
         expect(find.byKey(const Key('mobile_host_switcher')), findsOneWidget);
@@ -146,6 +164,11 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const Key('mobile_composer_bar')), findsOneWidget);
+
+        await expectLater(
+          find.byKey(const Key('mobile_workspace_shell')),
+          matchesGoldenFile('goldens/mobile_home_connected.png'),
+        );
 
         // Approve Needs You item -> updates state cleanly
         await tester.tap(
