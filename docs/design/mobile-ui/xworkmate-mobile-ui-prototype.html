@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XWorkmate-mobile 极简 UI 交互原型（XConnect 设计语言）</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* XConnect canonical tokens scoped strictly to the phone frame */
+    .xc-phone.xc-light {
+      --xc-surface: #F8F9FA;
+      --xc-sunken: #F2F5F8;
+      --xc-card: #FFFFFF;
+      --xc-border: #E3E7EE;
+      --xc-on-surface: #141920;
+      --xc-muted: #525C6E;
+      --xc-subtle: #616C80;
+      --xc-outline: #8896A8;
+
+      --xc-brand: #0058BD;
+      --xc-brand-hover: #004A9E;
+      --xc-brand-muted: #E8F0FB;
+      --xc-brand-border: #D7E4F7;
+      --xc-on-ink: #FFFFFF;
+
+      --xc-success: #236CA7;
+      --xc-success-muted: #DFEFFC;
+      --xc-success-fg: #164A76;
+
+      --xc-warning: #A3580B;
+      --xc-warning-muted: #FDF4E7;
+      --xc-warning-border: #F6DEBA;
+      --xc-warning-fg: #6E3905;
+
+      --xc-error: #C23B38;
+      --xc-error-muted: #FDEBEA;
+      --xc-error-fg: #7D1F1C;
+
+      --xc-console-bg: #1B202A;
+      --xc-console-text: #E1E6EF;
+      --xc-console-warn: #E5A344;
+      --xc-console-err: #F28B89;
+
+      --xc-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      --xc-btn-shadow: 0 2px 6px rgba(0, 88, 189, 0.22);
+      --xc-backdrop: rgba(20, 25, 32, 0.28);
+    }
+
+    .xc-phone.xc-dark {
+      --xc-surface: #141920;
+      --xc-sunken: #2C3544;
+      --xc-card: #232A36;
+      --xc-border: #414E62;
+      --xc-on-surface: #E1E6EF;
+      --xc-muted: #BAC4D3;
+      --xc-subtle: #B1BCCB;
+      --xc-outline: #8896A8;
+
+      --xc-brand: #3E658E;
+      --xc-brand-hover: #496F98;
+      --xc-brand-muted: #2A3C53;
+      --xc-brand-border: #4A6381;
+      --xc-on-ink: #FFFFFF;
+
+      --xc-success: #8AC9F5;
+      --xc-success-muted: #18364F;
+      --xc-success-fg: #BCE3FF;
+
+      --xc-warning: #E5A344;
+      --xc-warning-muted: #2E2416;
+      --xc-warning-border: #4A381E;
+      --xc-warning-fg: #F6DEBA;
+
+      --xc-error: #F28B89;
+      --xc-error-muted: #3A1F21;
+      --xc-error-fg: #F8B4B2;
+
+      --xc-console-bg: #0B1017;
+      --xc-console-text: #E1E6EF;
+      --xc-console-warn: #E5A344;
+      --xc-console-err: #F28B89;
+
+      --xc-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      --xc-btn-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      --xc-backdrop: rgba(11, 16, 23, 0.55);
+    }
+
+    .xc-phone {
+      background: var(--xc-surface);
+      color: var(--xc-on-surface);
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+    .xc-card {
+      background: var(--xc-card);
+      border: 1px solid var(--xc-border);
+      border-radius: 16px;
+      box-shadow: var(--xc-shadow);
+    }
+    .xc-sunken {
+      background: var(--xc-sunken);
+      border-radius: 8px;
+    }
+    .xc-btn-primary {
+      background: var(--xc-brand);
+      color: var(--xc-on-ink);
+      border-radius: 999px;
+      box-shadow: var(--xc-btn-shadow);
+      transition: background-color 120ms ease;
+    }
+    .xc-btn-primary:hover {
+      background: var(--xc-brand-hover);
+    }
+    .xc-btn-secondary {
+      background: var(--xc-card);
+      border: 1px solid var(--xc-border);
+      color: var(--xc-on-surface);
+      border-radius: 999px;
+    }
+    .xc-btn-danger-outline {
+      background: var(--xc-card);
+      border: 1px solid var(--xc-error);
+      color: var(--xc-error);
+      border-radius: 999px;
+    }
+    .xc-warning-card {
+      background: var(--xc-warning-muted);
+      border: 1px solid var(--xc-warning-border);
+      border-radius: 16px;
+      color: var(--xc-warning-fg);
+    }
+    .xc-badge-success {
+      background: var(--xc-success-muted);
+      color: var(--xc-success-fg);
+      border-radius: 999px;
+    }
+    .xc-badge-warning {
+      background: var(--xc-warning-muted);
+      color: var(--xc-warning-fg);
+      border: 1px solid var(--xc-warning-border);
+      border-radius: 999px;
+    }
+    .xc-badge-muted {
+      background: var(--xc-sunken);
+      color: var(--xc-muted);
+      border-radius: 999px;
+    }
+    .xc-icon-box {
+      background: var(--xc-brand-muted);
+      color: var(--xc-brand);
+      border-radius: 8px;
+    }
+    .xc-dark .xc-icon-box {
+      color: #A1C0E8;
+    }
+    .xc-link {
+      color: #0058BD;
+    }
+    .xc-dark .xc-link {
+      color: #A1C0E8;
+    }
+    .xc-drawer-backdrop {
+      background: var(--xc-backdrop);
+      backdrop-filter: blur(2px);
+    }
+    .xc-console {
+      background: var(--xc-console-bg);
+      color: var(--xc-console-text);
+      border-radius: 8px;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+    <!-- Top Header & Controls -->
+    <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-[#0058BD]"></span>
+          <h1 class="text-lg font-semibold text-[var(--foreground)]">XWorkmate-mobile 极简 UI 交互原型（延续 XConnect 设计语言）</h1>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          保留 4-Tab + 卡片 + 抽屉 + 全部功能骨架；去除卡通立绘，色彩、状态语义与圆角（8 / 16 / 999）严格延续 <span class="font-mono">xconnect-app/lib/utils/app_theme.dart</span>。
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button id="toggleThemeBtn" onclick="togglePhoneTheme()"
+          class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-90 font-medium cursor-pointer">
+          主题：<span id="themeLabel" class="font-semibold text-[var(--link)]">浅色 Light</span>
+        </button>
+        <button id="toggleConnBtn" onclick="toggleConnected()"
+          class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-90 font-medium cursor-pointer">
+          状态：<span id="connLabel" class="font-semibold text-[#236CA7]">已连接（工作态）</span>
+        </button>
+        <button onclick="openScreen('home')" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">首页</button>
+        <button onclick="openScreen('sessions')" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">会话</button>
+        <button onclick="openScreen('toolbox')" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">工具箱</button>
+        <button onclick="openScreen('mine')" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">我的 / IAM</button>
+        <button onclick="toggleDrawer(true)" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">抽屉</button>
+        <button onclick="openAllFeatures(true)" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">全部功能</button>
+      </div>
+    </div>
+
+    <!-- Main Layout: Interactive Phone + Side Annotations -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Phone Frame -->
+      <div class="lg:col-span-5 flex justify-center">
+        <div id="phoneFrame" class="xc-phone xc-light relative w-[375px] h-[790px] rounded-[40px] border-[8px] border-[#141920] shadow-2xl overflow-hidden flex flex-col select-none">
+          <!-- iOS Status Bar -->
+          <div class="flex items-center justify-between px-7 pt-3 pb-1 text-xs font-semibold shrink-0" style="color: var(--xc-on-surface);">
+            <span>22:32</span>
+            <div class="w-24 h-5 bg-[#141920] rounded-full"></div>
+            <div class="flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M2 18h3v-4H2v4zm5 0h3v-7H7v7zm5 0h3V7h-3v11zm5 0h3V4h-3v14z"/></svg>
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg>
+              <span class="px-1.5 py-0.5 rounded text-xs leading-none scale-90 origin-right" style="background: var(--xc-on-surface); color: var(--xc-surface);">86</span>
+            </div>
+          </div>
+
+          <!-- Top App Bar (hidden on subpages) -->
+          <div id="topBar" class="flex items-center justify-between px-4 h-[52px] shrink-0" style="border-bottom: 1px solid var(--xc-border); background: var(--xc-surface);">
+            <div class="flex items-center gap-2.5">
+              <button onclick="toggleDrawer(true)" class="w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer" style="color: var(--xc-muted);" title="打开菜单">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h12"/></svg>
+              </button>
+              <div class="flex items-center gap-2">
+                <span id="statusDot" class="w-2.5 h-2.5 rounded-full"></span>
+                <span id="pageTitle" class="text-[17px] font-semibold tracking-tight" style="color: var(--xc-on-surface);">XWorkmate</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="toggleConnected()" class="w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer" style="color: var(--xc-muted);" title="切换主机连接状态">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              </button>
+              <button onclick="openScreen('sessions')" class="relative w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer" style="color: var(--xc-muted);" title="待办审批">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <span id="bellBadge" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full" style="background: var(--xc-warning); box-shadow: 0 0 0 2px var(--xc-surface);"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic Screen Content -->
+          <div id="screenBody" class="flex-1 overflow-y-auto no-scrollbar px-4 pb-4 pt-3"></div>
+
+          <!-- Bottom 4-Tab Bar -->
+          <div id="bottomTabs" class="shrink-0 px-3 pt-2 pb-5" style="background: var(--xc-card); border-top: 1px solid var(--xc-border);">
+            <div class="grid grid-cols-4 gap-1 text-xs font-medium">
+              <button onclick="openScreen('home')" data-tab="home" class="tab-btn flex flex-col items-center gap-1 py-1 rounded-full cursor-pointer">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+                <span>首页</span>
+              </button>
+              <button onclick="openScreen('sessions')" data-tab="sessions" class="tab-btn flex flex-col items-center gap-1 py-1 rounded-full cursor-pointer">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-3.8-.9L3 21l1.4-5.4A8.5 8.5 0 1 1 21 12z"/></svg>
+                <span>会话</span>
+              </button>
+              <button onclick="openScreen('toolbox')" data-tab="toolbox" class="tab-btn flex flex-col items-center gap-1 py-1 rounded-full cursor-pointer">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m17.5 13.5 3.5 3.5-3.5 3.5-3.5-3.5z"/></svg>
+                <span>工具箱</span>
+              </button>
+              <button onclick="openScreen('mine')" data-tab="mine" class="tab-btn flex flex-col items-center gap-1 py-1 rounded-full cursor-pointer">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+                <span>我的</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Left Slide-over Drawer -->
+          <div id="drawerOverlay" class="hidden absolute inset-0 z-30 flex">
+            <div class="w-[80%] h-full shadow-2xl flex flex-col p-4 pt-12" style="background: var(--xc-surface); border-right: 1px solid var(--xc-border);">
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 xc-icon-box flex items-center justify-center" style="border: 1px solid var(--xc-brand-border);">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/><path d="M13 7h7M4 17h7"/></svg>
+                  </div>
+                  <span class="text-[16px] font-semibold" style="color: var(--xc-on-surface);">XWorkmate</span>
+                </div>
+                <button onclick="toggleDrawer(false); openAllFeatures(true)" class="w-9 h-9 xc-card flex items-center justify-center cursor-pointer" style="border-radius: 8px; color: var(--xc-muted);" title="全部功能">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                </button>
+              </div>
+
+              <!-- Host Status Card in Drawer -->
+              <div id="drawerHostCard" class="xc-card p-3.5 mb-4"></div>
+
+              <div class="flex items-center justify-between px-1 mb-2 text-xs">
+                <span class="font-medium" style="color: var(--xc-subtle);">常用</span>
+                <button onclick="showToast('进入常用入口排序与显隐编辑')" class="xc-link font-medium cursor-pointer">编辑</button>
+              </div>
+
+              <div class="xc-card overflow-y-auto no-scrollbar flex-1 text-[13px]">
+                <button onclick="toggleDrawer(false); openScreen('sessions')" class="w-full flex items-center justify-between px-3.5 py-2.5 cursor-pointer" style="border-bottom: 1px solid var(--xc-border); color: var(--xc-on-surface);">
+                  <span class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full" style="background: var(--xc-warning);"></span>待办审批</span>
+                  <span id="drawerPendingBadge" class="text-xs px-2 py-0.5 xc-badge-warning font-medium">1</span>
+                </button>
+                <button onclick="toggleDrawer(false); openScreen('home')" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 cursor-pointer" style="border-bottom: 1px solid var(--xc-border); color: var(--xc-on-surface);"><span style="color: var(--xc-muted);">☁</span>XWorkmate Cloud</button>
+                <button onclick="toggleDrawer(false); openEditorModal()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 cursor-pointer" style="border-bottom: 1px solid var(--xc-border); color: var(--xc-on-surface);"><span style="color: var(--xc-muted);">✎</span>文件与 Diff 审阅</button>
+                <button onclick="toggleDrawer(false); openQrConfirm()" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 cursor-pointer" style="border-bottom: 1px solid var(--xc-border); color: var(--xc-on-surface);"><span style="color: var(--xc-muted);">⌧</span>扫码授权</button>
+                <button onclick="toggleDrawer(false); showToast('打开只读终端')" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 cursor-pointer" style="border-bottom: 1px solid var(--xc-border); color: var(--xc-muted);"><span class="font-mono text-xs">&gt;_</span>只读终端</button>
+                <button onclick="toggleDrawer(false); showToast('查看定时任务')" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 cursor-pointer" style="border-bottom: 1px solid var(--xc-border); color: var(--xc-muted);"><span>◷</span>定时任务</button>
+                <button onclick="toggleDrawer(false); showToast('查看模型与配额')" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 cursor-pointer" style="border-bottom: 1px solid var(--xc-border); color: var(--xc-muted);"><span>◈</span>模型与配额</button>
+                <button onclick="toggleDrawer(false); showToast('查看插件与 MCP')" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 cursor-pointer" style="color: var(--xc-muted);"><span>◫</span>插件与 MCP</button>
+              </div>
+
+              <button onclick="toggleDrawer(false); openScreen('mine')" class="mt-3 w-full xc-card py-2.5 text-[13px] font-medium flex items-center justify-center gap-2 cursor-pointer" style="border-radius: 999px; color: var(--xc-on-surface);">
+                <span>⚙</span> 设置与安全
+              </button>
+            </div>
+            <div onclick="toggleDrawer(false)" class="flex-1 xc-drawer-backdrop cursor-pointer"></div>
+          </div>
+
+          <!-- Toast (matches XConnect dark console snackbar) -->
+          <div id="toast" class="hidden absolute bottom-20 left-4 right-4 z-40 px-4 py-2.5 rounded-lg text-xs shadow-lg text-center" style="background: #1B202A; color: #E1E6EF;"></div>
+        </div>
+      </div>
+
+      <!-- Design Notes Panel -->
+      <div class="lg:col-span-7 space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3">
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">XConnect 统一色彩与圆角令牌（`xconnect-app/lib/utils/app_theme.dart`）</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+            <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg shrink-0" style="background:#0058BD;"></span>
+              <div class="min-w-0">
+                <div class="font-semibold text-[var(--foreground)] truncate">Brand 主蓝</div>
+                <div class="font-mono text-[var(--muted-foreground)]">#0058BD</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg shrink-0" style="background:#236CA7;"></span>
+              <div class="min-w-0">
+                <div class="font-semibold text-[var(--foreground)] truncate">Connected 同蓝系</div>
+                <div class="font-mono text-[var(--muted-foreground)]">#236CA7</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg shrink-0 border border-[#F6DEBA]" style="background:#A3580B;"></span>
+              <div class="min-w-0">
+                <div class="font-semibold text-[var(--foreground)] truncate">Needs You 暖琥珀</div>
+                <div class="font-mono text-[var(--muted-foreground)]">#A3580B</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg shrink-0" style="background:#C23B38;"></span>
+              <div class="min-w-0">
+                <div class="font-semibold text-[var(--foreground)] truncate">Reject / Error 砖红</div>
+                <div class="font-mono text-[var(--muted-foreground)]">#C23B38</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg shrink-0 border border-[#E3E7EE]" style="background:#F8F9FA;"></span>
+              <div class="min-w-0">
+                <div class="font-semibold text-[var(--foreground)] truncate">Surface 浅灰画布</div>
+                <div class="font-mono text-[var(--muted-foreground)]">#F8F9FA</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg shrink-0" style="background:#E3E7EE;"></span>
+              <div class="min-w-0">
+                <div class="font-semibold text-[var(--foreground)] truncate">Card Border 细描边</div>
+                <div class="font-mono text-[var(--muted-foreground)]">#E3E7EE</div>
+              </div>
+            </div>
+          </div>
+          <div class="pt-1 text-xs text-[var(--muted-foreground)]">
+            圆角严格复用 <span class="font-mono text-[var(--foreground)]">AppRadius</span> 三档：
+            <span class="font-mono text-[var(--foreground)]">sm = 8px</span>（内嵌槽 / 代码摘要 / 图标底框）·
+            <span class="font-mono text-[var(--foreground)]">card = 16px</span>（卡片 / 输入框 / 抽屉块）·
+            <span class="font-mono text-[var(--foreground)]">pill = 999px</span>（主 CTA 胶囊 / 状态标签 / Chip）。
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3">
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">设计核心原则（参考图布局 × XConnect 视觉）</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">1. 零卡通 · 工程化克制</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">彻底去除二次元立绘、卡通头像与装饰轨道；所有组件采用 `#FFFFFF` + `1px #E3E7EE` 的 XConnect 工程平面语言。</p>
+            </div>
+            <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">2. 类 Grok Bot 极简流式与审批</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">首页已连接态与会话详情页置顶暖琥珀「待你确认」审批横幅，一键「仅本次批准 / 拒绝」，工具调用自动折叠为单行摘要。</p>
+            </div>
+            <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">3. 工具箱保留黄金比例</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">延续「1 大通栏 + 2 小卡 + 底部卡片」比例，收敛为：扫码授权（IAM/MFA）、待办审批、轻编辑与 Diff、12 套场景模板同步。</p>
+            </div>
+            <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+              <div class="font-semibold text-[var(--foreground)]">4. 统一 IAM / MFA 与三端打通</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">「我的」Tab 与扫码入口统一管理 `xworkmate-cloud.svc.plus`、`console.svc.plus`、`xworktech.com` 会话状态与 6 位匹配码确认。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-2">
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">交互演示提示</h2>
+          <ul class="text-xs text-[var(--muted-foreground)] space-y-1.5 list-disc pl-4 leading-relaxed">
+            <li>点击顶部 <strong class="text-[var(--foreground)]">主题切换</strong> 可实时在 XConnect <strong class="text-[var(--foreground)]">浅色 Light</strong> 与 <strong class="text-[var(--foreground)]">深色 Dark</strong>（`#141920` / `#232A36` / `#3E658E`）之间预览全部 6 屏。</li>
+            <li>点击 <strong class="text-[var(--foreground)]">状态切换</strong> 对比未连接引导态与已连接工作态；进入 <strong class="text-[var(--foreground)]">会话</strong> 可直接体验暖琥珀审批、停止与追问。</li>
+            <li>进入 <strong class="text-[var(--foreground)]">工具箱 → 轻编辑与 Diff</strong> 可查看 XConnect 控制台风格（`#1B202A` / `#0B1017`）Diff 审阅块。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      screen: 'home',
+      connected: true,
+      dark: false,
+      approvalResolved: false,
+      activeNode: 'MacBook Pro · Xconnect',
+      messages: [
+        { role: 'user', text: '巡检 AWS + GCP 账单异常并汇总今天的变化。' },
+        { role: 'tool', label: '已调用 3 个只读工具 · aws-cur / gcp-billing / owl-metrics' },
+        { role: 'assistant', text: '已完成只读巡检：\n• AWS 12 月 MTD $27.14，主要来自 S3 Tier1 请求\n• GCP 5 台 GCE 运行正常，无闲置静态 IP\n\n下一步需要将巡检结论写入交接文档 docs/finops/handoff.md，请确认授权。' },
+      ],
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._xwToastTimer);
+      window._xwToastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function togglePhoneTheme() {
+      state.dark = !state.dark;
+      const frame = document.getElementById('phoneFrame');
+      frame.classList.toggle('xc-dark', state.dark);
+      frame.classList.toggle('xc-light', !state.dark);
+      const lbl = document.getElementById('themeLabel');
+      lbl.textContent = state.dark ? '深色 Dark' : '浅色 Light';
+      renderDrawerCard();
+      render();
+    }
+
+    function toggleConnected() {
+      state.connected = !state.connected;
+      const lbl = document.getElementById('connLabel');
+      lbl.textContent = state.connected ? '已连接（工作态）' : '未连接（引导态）';
+      lbl.className = state.connected ? 'font-semibold text-[#236CA7]' : 'font-semibold text-[#A3580B]';
+      render();
+    }
+
+    function toggleDrawer(show) {
+      document.getElementById('drawerOverlay').classList.toggle('hidden', !show);
+      if (show) renderDrawerCard();
+    }
+
+    function openScreen(name) {
+      state.screen = name;
+      render();
+    }
+
+    function openAllFeatures(show) {
+      state.screen = show ? 'allFeatures' : 'home';
+      render();
+    }
+
+    function openQrConfirm() {
+      state.screen = 'qrConfirm';
+      render();
+    }
+
+    function openEditorModal() {
+      state.screen = 'quickEdit';
+      render();
+    }
+
+    function switchNode() {
+      state.activeNode = state.activeNode.includes('MacBook')
+        ? 'XWorkmate Cloud'
+        : 'MacBook Pro · Xconnect';
+      renderDrawerCard();
+      render();
+      showToast('已切换至 ' + state.activeNode);
+    }
+
+    function approveAction(approved) {
+      state.approvalResolved = true;
+      state.messages.push({
+        role: 'tool',
+        label: approved ? '✓ 已批准 · 仅本次写入 handoff.md' : '✕ 已拒绝本次写入请求',
+      });
+      showToast(approved ? '已发送「仅本次批准」到主机' : '已拒绝该敏感操作');
+      render();
+    }
+
+    function sendFollowup() {
+      const inp = document.getElementById('chatInput');
+      if (!inp || !inp.value.trim()) return;
+      state.messages.push({ role: 'user', text: inp.value.trim() });
+      state.messages.push({ role: 'assistant', text: '已收到补充指令，正在远程工作区执行并实时回传结果…' });
+      inp.value = '';
+      render();
+    }
+
+    function sendHomeQuick() {
+      const inp = document.getElementById('homeQuickInput');
+      if (!inp) return;
+      const val = inp.value.trim();
+      if (val) {
+        state.messages.push({ role: 'user', text: val });
+        state.messages.push({ role: 'assistant', text: '已新建远程执行指令，正在同步状态…' });
+      }
+      openScreen('sessionDetail');
+    }
+
+    function renderDrawerCard() {
+      const card = document.getElementById('drawerHostCard');
+      if (state.connected) {
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-[14px] font-semibold" style="color: var(--xc-on-surface);">${state.activeNode}</div>
+              <div class="flex items-center gap-1.5 text-xs mt-1" style="color: var(--xc-success);">
+                <span class="w-1.5 h-1.5 rounded-full" style="background: var(--xc-success);"></span>在线 · 18ms · 46 模型
+              </div>
+            </div>
+            <button onclick="switchNode()" class="text-xs px-2.5 py-1 xc-badge-muted font-medium cursor-pointer">切换</button>
+          </div>
+          <div class="mt-3 pt-2.5 flex items-center justify-between text-xs" style="border-top: 1px solid var(--xc-border); color: var(--xc-subtle);">
+            <span>活跃 Agent：2</span>
+            <span>Vault 零落盘</span>
+          </div>
+        `;
+      } else {
+        card.innerHTML = `
+          <div class="text-[14px] font-semibold" style="color: var(--xc-on-surface);">尚未登录统一账号或云端</div>
+          <p class="text-xs mt-1 leading-relaxed" style="color: var(--xc-muted);">连接后可实时查看远程 Agent 进度、额度与待审批操作。</p>
+          <button onclick="toggleConnected(); toggleDrawer(false);" class="mt-3 w-full py-2 xc-btn-primary text-xs font-semibold cursor-pointer">登录统一账号</button>
+        `;
+      }
+      const badge = document.getElementById('drawerPendingBadge');
+      if (badge) badge.classList.toggle('hidden', state.approvalResolved);
+    }
+
+    function render() {
+      const topBar = document.getElementById('topBar');
+      const bottomTabs = document.getElementById('bottomTabs');
+      const body = document.getElementById('screenBody');
+      const title = document.getElementById('pageTitle');
+      const dot = document.getElementById('statusDot');
+      const bellBadge = document.getElementById('bellBadge');
+
+      dot.style.background = !state.connected
+        ? 'var(--xc-outline)'
+        : (state.approvalResolved ? 'var(--xc-success)' : 'var(--xc-warning)');
+      bellBadge.classList.toggle('hidden', !state.connected || state.approvalResolved);
+
+      const isSubpage = ['sessionDetail', 'allFeatures', 'qrConfirm', 'quickEdit'].includes(state.screen);
+      topBar.classList.toggle('hidden', isSubpage);
+      bottomTabs.classList.toggle('hidden', isSubpage);
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === state.screen;
+        btn.style.color = active ? (state.dark ? '#A1C0E8' : '#0058BD') : 'var(--xc-muted)';
+        btn.style.background = active ? 'var(--xc-brand-muted)' : 'transparent';
+      });
+
+      if (state.screen === 'home') {
+        title.textContent = 'XWorkmate';
+        if (!state.connected) {
+          body.innerHTML = `
+            <div class="space-y-3.5 pt-2">
+              <div class="xc-card p-6 text-center space-y-4">
+                <div class="w-12 h-12 mx-auto xc-icon-box flex items-center justify-center">
+                  <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M9 10h6"/></svg>
+                </div>
+                <div class="space-y-1.5">
+                  <div class="text-[18px] font-semibold" style="color: var(--xc-on-surface);">登录统一账号或云端</div>
+                  <p class="text-xs leading-relaxed" style="color: var(--xc-muted);">登录统一账号自动同步桌面与云端会话，或可选扫码接入 XConnect 私网。</p>
+                </div>
+                <button onclick="state.activeNode='XWorkmate Cloud'; toggleConnected(); showToast('已登录统一账号并同步会话');" class="w-full py-2.5 xc-btn-primary text-sm font-semibold cursor-pointer">登录统一账号</button>
+                <div class="flex items-center justify-center gap-4 pt-1 text-xs">
+                  <button onclick="toggleConnected(); showToast('可选扫码接入 XConnect 私网');" class="xc-link font-medium cursor-pointer">扫码接入 XConnect 私网</button>
+                  <span style="color: var(--xc-border);">|</span>
+                  <button onclick="showToast('通过 dsh-xworkmate-account 同账号自动共享会话')" class="cursor-pointer" style="color: var(--xc-subtle);">接入指引</button>
+                </div>
+              </div>
+
+              <button onclick="openQrConfirm()" class="w-full xc-card px-4 py-3.5 flex items-center justify-between text-left cursor-pointer">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 xc-icon-box flex items-center justify-center text-sm font-semibold">⌧</div>
+                  <div>
+                    <div class="text-[13px] font-semibold" style="color: var(--xc-on-surface);">扫码授权登录其他服务</div>
+                    <div class="text-xs" style="color: var(--xc-subtle);">Cloud · console.svc.plus · xworktech.com</div>
+                  </div>
+                </div>
+                <span style="color: var(--xc-outline);">›</span>
+              </button>
+            </div>
+          `;
+        } else {
+          body.innerHTML = `
+            <div class="space-y-3.5">
+              <div class="xc-card px-3.5 py-2.5 flex items-center justify-between">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--xc-success);"></span>
+                  <span class="text-xs font-semibold truncate" style="color: var(--xc-on-surface);">${state.activeNode}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 text-xs">
+                  <button onclick="openQrConfirm()" class="xc-link font-medium cursor-pointer">扫码授权</button>
+                  <span style="color: var(--xc-border);">|</span>
+                  <button onclick="toggleDrawer(true)" class="cursor-pointer" style="color: var(--xc-subtle);">切换</button>
+                </div>
+              </div>
+
+              ${!state.approvalResolved ? `
+              <div class="xc-warning-card p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5 text-xs font-semibold" style="color: var(--xc-warning);">
+                    <span class="w-1.5 h-1.5 rounded-full" style="background: var(--xc-warning);"></span>待你确认 · Needs You
+                  </span>
+                  <span class="text-xs" style="color: var(--xc-warning-fg); opacity: 0.75;">刚刚</span>
+                </div>
+                <div>
+                  <div class="text-[14px] font-semibold" style="color: var(--xc-on-surface);">写入多云成本巡检交接文档</div>
+                  <div class="mt-1.5 px-2.5 py-1.5 font-mono text-xs truncate xc-sunken" style="color: var(--xc-muted); border: 1px solid var(--xc-border);">
+                    write_file → docs/finops/handoff.md
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="approveAction(false)" class="py-2 xc-btn-danger-outline text-xs font-semibold cursor-pointer">拒绝</button>
+                  <button onclick="approveAction(true)" class="py-2 xc-btn-primary text-xs font-semibold cursor-pointer">仅本次批准</button>
+                </div>
+              </div>
+              ` : `
+              <div class="xc-card px-4 py-3 flex items-center justify-between text-xs">
+                <span class="font-medium" style="color: var(--xc-success);">✓ 当前没有待你审批的操作</span>
+                <button onclick="state.approvalResolved=false; render();" class="cursor-pointer" style="color: var(--xc-subtle);">重置演示</button>
+              </div>
+              `}
+
+              <div class="space-y-2">
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-xs font-semibold" style="color: var(--xc-subtle);">进行中的任务</span>
+                  <button onclick="openScreen('sessions')" class="text-xs xc-link font-medium cursor-pointer">全部</button>
+                </div>
+                <div onclick="openScreen('sessionDetail')" class="xc-card p-3.5 space-y-1.5 cursor-pointer">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[14px] font-semibold truncate" style="color: var(--xc-on-surface);">FinOps 多云成本归因巡检</span>
+                    <span class="text-xs px-2 py-0.5 xc-badge-success font-medium shrink-0">运行中</span>
+                  </div>
+                  <p class="text-xs" style="color: var(--xc-muted);">已完成 AWS / GCP 账单汇总，等待确认写入交接文档…</p>
+                  <div class="flex items-center gap-2 text-xs pt-0.5" style="color: var(--xc-subtle);">
+                    <span>MacBook Pro</span><span>·</span><span>Gemini 4 Helium</span>
+                  </div>
+                </div>
+                <div onclick="openScreen('sessionDetail')" class="xc-card p-3.5 space-y-1.5 cursor-pointer">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[14px] font-semibold truncate" style="color: var(--xc-on-surface);">PR #408 Changelog 校验</span>
+                    <span class="text-xs px-2 py-0.5 xc-badge-muted font-medium shrink-0">已完成</span>
+                  </div>
+                  <p class="text-xs truncate" style="color: var(--xc-muted);">CI 全部通过，已生成 macOS 1.2.11+16 归档。</p>
+                  <div class="flex items-center gap-2 text-xs pt-0.5" style="color: var(--xc-subtle);">
+                    <span>XWorkmate Cloud</span><span>·</span><span>12 分钟前</span>
+                  </div>
+                </div>
+                <div onclick="openScreen('sessionDetail')" class="xc-card p-3.5 space-y-1.5 cursor-pointer">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[14px] font-semibold truncate" style="color: var(--xc-on-surface);">SRE 告警闭环 · prod-gateway</span>
+                    <span class="text-xs px-2 py-0.5 xc-badge-success font-medium shrink-0">运行中</span>
+                  </div>
+                  <p class="text-xs truncate" style="color: var(--xc-muted);">正在聚合 Loki 近 15 分钟 5xx 采样并生成 RCA 草稿…</p>
+                  <div class="flex items-center gap-2 text-xs pt-0.5" style="color: var(--xc-subtle);">
+                    <span>XWorkmate Cloud</span><span>·</span><span>3 分钟前</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="xc-card p-2 flex items-center gap-2">
+                <input id="homeQuickInput" type="text" placeholder="向当前工作区发送简洁指令…" onkeydown="if(event.key==='Enter') sendHomeQuick()" class="flex-1 bg-transparent px-2 text-xs outline-none" style="color: var(--xc-on-surface);" />
+                <button onclick="sendHomeQuick()" class="w-8 h-8 xc-btn-primary flex items-center justify-center text-xs cursor-pointer">↑</button>
+              </div>
+            </div>
+          `;
+        }
+      } else if (state.screen === 'sessions') {
+        title.textContent = '会话';
+        if (!state.connected) {
+          body.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-center px-6 space-y-4">
+              <div class="w-12 h-12 xc-sunken flex items-center justify-center" style="color: var(--xc-muted);">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-3.8-.9L3 21l1.4-5.4A8.5 8.5 0 1 1 21 12z"/></svg>
+              </div>
+              <div class="text-[16px] font-semibold" style="color: var(--xc-on-surface);">还没有远程会话</div>
+              <p class="text-xs" style="color: var(--xc-muted);">登录统一账号后自动同步桌面与 XWorkmate Cloud 的活跃任务。</p>
+              <button onclick="toggleConnected()" class="px-6 py-2.5 xc-btn-primary text-xs font-semibold cursor-pointer">登录统一账号</button>
+            </div>
+          `;
+        } else {
+          body.innerHTML = `
+            <div class="space-y-3">
+              <div class="xc-sunken px-3 py-2 flex items-center gap-2 text-xs" style="border: 1px solid var(--xc-border); color: var(--xc-subtle);">
+                <span>⌕</span><input type="text" placeholder="搜索会话标题或工作区…" class="bg-transparent outline-none w-full" style="color: var(--xc-on-surface);" />
+              </div>
+              <div class="flex items-center gap-1.5 text-xs overflow-x-auto no-scrollbar">
+                <span class="px-3 py-1 rounded-full font-medium shrink-0" style="background: var(--xc-brand); color: #FFFFFF;">全部</span>
+                <span class="px-3 py-1 xc-badge-muted shrink-0">运行中</span>
+                <span class="px-3 py-1 xc-badge-muted shrink-0">待审批</span>
+                <span class="px-3 py-1 xc-badge-muted shrink-0">Cloud</span>
+              </div>
+              <div class="space-y-2.5">
+                <div onclick="openScreen('sessionDetail')" class="xc-card p-3.5 space-y-1.5 cursor-pointer">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[14px] font-semibold truncate" style="color: var(--xc-on-surface);">FinOps 多云成本归因巡检</span>
+                    <span class="text-xs px-2 py-0.5 font-medium shrink-0 ${state.approvalResolved ? 'xc-badge-muted' : 'xc-badge-warning'}">${state.approvalResolved ? '已完成' : '待审批'}</span>
+                  </div>
+                  <p class="text-xs" style="color: var(--xc-muted);">AWS / GCP 巡检完成，请求授权写入 docs/finops/handoff.md。</p>
+                  <div class="flex items-center justify-between text-xs pt-1" style="color: var(--xc-subtle);">
+                    <span>MacBook Pro · finops</span><span>刚刚</span>
+                  </div>
+                </div>
+                <div onclick="openScreen('sessionDetail')" class="xc-card p-3.5 space-y-1.5 cursor-pointer">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[14px] font-semibold truncate" style="color: var(--xc-on-surface);">SRE 告警闭环 · prod-gateway</span>
+                    <span class="text-xs px-2 py-0.5 xc-badge-success font-medium shrink-0">运行中</span>
+                  </div>
+                  <p class="text-xs truncate" style="color: var(--xc-muted);">正在聚合 Loki 近 15 分钟 5xx 采样并生成 RCA 草稿…</p>
+                  <div class="flex items-center justify-between text-xs pt-1" style="color: var(--xc-subtle);">
+                    <span>XWorkmate Cloud · sre</span><span>3 分钟前</span>
+                  </div>
+                </div>
+                <div onclick="openScreen('sessionDetail')" class="xc-card p-3.5 space-y-1.5 cursor-pointer">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[14px] font-semibold truncate" style="color: var(--xc-on-surface);">macOS App Store 1.2.11 打包</span>
+                    <span class="text-xs px-2 py-0.5 xc-badge-muted shrink-0">已归档</span>
+                  </div>
+                  <p class="text-xs truncate" style="color: var(--xc-muted);">已开启 App Sandbox 并上传 Build 16 至 App Store Connect。</p>
+                  <div class="flex items-center justify-between text-xs pt-1" style="color: var(--xc-subtle);">
+                    <span>MacBook Pro · xworkmate-app</span><span>1 小时前</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      } else if (state.screen === 'toolbox') {
+        title.textContent = '工具箱';
+        body.innerHTML = `
+          <div class="space-y-3.5">
+            <div onclick="openQrConfirm()" class="xc-card p-4 flex items-center justify-between cursor-pointer">
+              <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 xc-icon-box flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><rect x="8" y="8" width="8" height="8" rx="1.5"/></svg>
+                </div>
+                <div>
+                  <div class="text-[15px] font-semibold" style="color: var(--xc-on-surface);">扫码授权与入网</div>
+                  <div class="text-xs mt-0.5" style="color: var(--xc-muted);">IAM / MFA 登录三端，或可选 XConnect 入网</div>
+                </div>
+              </div>
+              <span class="text-lg" style="color: var(--xc-outline);">›</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div onclick="openScreen('sessions')" class="xc-card p-4 space-y-3 cursor-pointer">
+                <div class="flex items-center justify-between">
+                  <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background: var(--xc-warning-muted); color: var(--xc-warning);">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                  </div>
+                  ${!state.approvalResolved ? '<span class="text-xs px-2 py-0.5 xc-badge-warning font-semibold">1 待办</span>' : ''}
+                </div>
+                <div>
+                  <div class="text-[15px] font-semibold" style="color: var(--xc-on-surface);">待办审批</div>
+                  <div class="text-xs mt-0.5" style="color: var(--xc-muted);">高危操作与答疑确认</div>
+                </div>
+              </div>
+
+              <div onclick="openEditorModal()" class="xc-card p-4 space-y-3 cursor-pointer">
+                <div class="w-9 h-9 xc-icon-box flex items-center justify-center">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </div>
+                <div>
+                  <div class="text-[15px] font-semibold" style="color: var(--xc-on-surface);">轻编辑与 Diff</div>
+                  <div class="text-xs mt-0.5" style="color: var(--xc-muted);">配置微调、Diff 审阅</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-1 space-y-2">
+              <div class="px-1 text-xs font-semibold" style="color: var(--xc-subtle);">工作区场景与工具</div>
+              <div class="xc-card p-5 text-center space-y-3.5">
+                <div class="w-10 h-10 mx-auto xc-sunken flex items-center justify-center" style="color: var(--xc-muted);">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                </div>
+                <div class="text-[14px] font-semibold" style="color: var(--xc-on-surface);">12 套 AgentTeams 场景模板</div>
+                <button onclick="showToast('已从 XWorkmate Cloud 同步 3 个常用场景')" class="w-full py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer xc-link" style="border: 1px dashed var(--xc-brand); background: var(--xc-brand-muted);">
+                  <span>↓</span> 从账号 / Cloud 同步场景
+                </button>
+                <div class="text-xs" style="color: var(--xc-subtle);">支持 JSON / YAML / MD 零密钥同步</div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.screen === 'mine') {
+        title.textContent = '我的';
+        body.innerHTML = `
+          <div class="space-y-3.5">
+            <div class="xc-card p-4 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-lg font-semibold flex items-center justify-center text-sm" style="background: var(--xc-brand); color: #FFFFFF;">XW</div>
+                <div>
+                  <div class="text-[15px] font-semibold" style="color: var(--xc-on-surface);">dev-user@xworktech.com</div>
+                  <div class="flex items-center gap-1.5 mt-1">
+                    <span class="text-xs px-2 py-0.5 xc-badge-success font-medium">统一 IAM · MFA 已保护</span>
+                  </div>
+                </div>
+              </div>
+              <span style="color: var(--xc-outline);">›</span>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="px-1 text-xs font-semibold" style="color: var(--xc-subtle);">已打通服务（统一 SSO）</div>
+              <div class="xc-card text-xs">
+                <div class="px-4 py-3 flex items-center justify-between" style="border-bottom: 1px solid var(--xc-border);">
+                  <div>
+                    <div class="font-semibold" style="color: var(--xc-on-surface);">XWorkmate Cloud</div>
+                    <div class="text-xs" style="color: var(--xc-subtle);">xworkmate-cloud.svc.plus</div>
+                  </div>
+                  <span class="px-2 py-0.5 xc-badge-success font-medium">已连接</span>
+                </div>
+                <div class="px-4 py-3 flex items-center justify-between" style="border-bottom: 1px solid var(--xc-border);">
+                  <div>
+                    <div class="font-semibold" style="color: var(--xc-on-surface);">控制台</div>
+                    <div class="text-xs" style="color: var(--xc-subtle);">console.svc.plus</div>
+                  </div>
+                  <span class="px-2 py-0.5 xc-badge-success font-medium">已授权</span>
+                </div>
+                <div class="px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <div class="font-semibold" style="color: var(--xc-on-surface);">产品官网与文档</div>
+                    <div class="text-xs" style="color: var(--xc-subtle);">xworktech.com</div>
+                  </div>
+                  <span class="px-2 py-0.5 xc-badge-muted font-medium">SSO 就绪</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="xc-card text-xs">
+              <div onclick="openQrConfirm()" class="px-4 py-3 flex items-center justify-between cursor-pointer" style="border-bottom: 1px solid var(--xc-border);">
+                <span class="font-medium" style="color: var(--xc-on-surface);">扫码授权与 MFA 确认</span>
+                <span class="xc-link font-medium">打开 ›</span>
+              </div>
+              <div class="px-4 py-3 flex items-center justify-between" style="border-bottom: 1px solid var(--xc-border);">
+                <span class="font-medium" style="color: var(--xc-on-surface);">Face ID 生物识别锁</span>
+                <span class="font-semibold" style="color: var(--xc-success);">已开启</span>
+              </div>
+              <div class="px-4 py-3 flex items-center justify-between" style="border-bottom: 1px solid var(--xc-border);">
+                <span class="font-medium" style="color: var(--xc-on-surface);">账号设备与 Cloud 节点</span>
+                <span style="color: var(--xc-muted);">2 台 ›</span>
+              </div>
+              <div onclick="togglePhoneTheme()" class="px-4 py-3 flex items-center justify-between cursor-pointer">
+                <span class="font-medium" style="color: var(--xc-on-surface);">语言 / 外观</span>
+                <span style="color: var(--xc-muted);">简体中文 · ${state.dark ? '深色' : '浅色'} ›</span>
+              </div>
+            </div>
+
+            <button onclick="state.connected=false; openScreen('home'); showToast('已登出并清空安全存储凭据');" class="w-full py-2.5 xc-btn-danger-outline text-xs font-semibold cursor-pointer">
+              退出登录并清空本机凭据
+            </button>
+          </div>
+        `;
+      } else if (state.screen === 'sessionDetail') {
+        body.innerHTML = `
+          <div class="h-full flex flex-col">
+            <div class="flex items-center justify-between py-2 mb-3 shrink-0" style="border-bottom: 1px solid var(--xc-border);">
+              <button onclick="openScreen('sessions')" class="flex items-center gap-1 text-xs font-semibold cursor-pointer" style="color: var(--xc-on-surface);">‹ 返回</button>
+              <div class="text-center min-w-0 px-2">
+                <div class="text-[14px] font-semibold truncate" style="color: var(--xc-on-surface);">FinOps 多云成本归因巡检</div>
+                <div class="text-xs" style="color: var(--xc-success);">MacBook Pro · 游标 #142 已同步</div>
+              </div>
+              <button onclick="showToast('已向主机发送停止请求')" class="text-xs px-3 py-1 xc-badge-muted font-medium cursor-pointer">停止</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar space-y-3 pb-3">
+              ${state.messages.map((m) => {
+                if (m.role === 'user') {
+                  return `<div class="flex justify-end"><div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl rounded-br-sm text-xs leading-relaxed" style="background: var(--xc-brand); color: #FFFFFF;">${m.text}</div></div>`;
+                }
+                if (m.role === 'tool') {
+                  return `<div class="px-3 py-2 xc-sunken text-xs flex items-center justify-between gap-2" style="border: 1px solid var(--xc-border); color: var(--xc-muted);"><span class="truncate">${m.label}</span><span class="shrink-0" style="color: var(--xc-outline);">›</span></div>`;
+                }
+                return `<div class="text-[13px] leading-relaxed whitespace-pre-line px-1" style="color: var(--xc-on-surface);">${m.text}</div>`;
+              }).join('')}
+
+              ${!state.approvalResolved ? `
+              <div class="xc-warning-card p-3.5 space-y-2.5">
+                <div class="text-xs font-semibold" style="color: var(--xc-warning);">需要你的审批</div>
+                <div class="text-xs font-mono px-2.5 py-1.5 xc-sunken" style="border: 1px solid var(--xc-border); color: var(--xc-muted);">write_file docs/finops/handoff.md</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="approveAction(false)" class="py-2 xc-btn-danger-outline text-xs font-semibold cursor-pointer">拒绝</button>
+                  <button onclick="approveAction(true)" class="py-2 xc-btn-primary text-xs font-semibold cursor-pointer">仅本次批准</button>
+                </div>
+              </div>` : ''}
+            </div>
+
+            <div class="pt-2 pb-4 shrink-0 flex items-center gap-2">
+              <button onclick="openEditorModal()" class="w-9 h-9 xc-card flex items-center justify-center text-sm cursor-pointer" style="border-radius: 8px; color: var(--xc-muted);" title="查看 Diff">✎</button>
+              <input id="chatInput" type="text" placeholder="补充指令或提问…" onkeydown="if(event.key==='Enter') sendFollowup()" class="flex-1 xc-card px-3 py-2 text-xs outline-none" style="color: var(--xc-on-surface);" />
+              <button onclick="sendFollowup()" class="w-9 h-9 xc-btn-primary flex items-center justify-center text-xs cursor-pointer">↑</button>
+            </div>
+          </div>
+        `;
+      } else if (state.screen === 'allFeatures') {
+        const groups = [
+          { name: '会话与协作', items: ['新建会话', '会话列表', '搜索对话', '待办审批', 'AgentTeams 看板'] },
+          { name: '主机与云端', items: ['登录统一账号', 'XWorkmate Cloud', '只读终端', '文件与 Diff', '连接方式'] },
+          { name: '统一 IAM 与安全', items: ['扫码授权登录', 'MFA 验证', '三端会话', '主机凭据'] },
+          { name: '设置', items: ['账户与安全', '通知', '外观与语言', '存储'] },
+        ];
+        body.innerHTML = `
+          <div class="pb-6 space-y-4">
+            <div class="flex items-center gap-3 pb-2" style="border-bottom: 1px solid var(--xc-border);">
+              <button onclick="openAllFeatures(false)" class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer" style="color: var(--xc-on-surface);">‹</button>
+              <span class="text-[17px] font-semibold" style="color: var(--xc-on-surface);">全部功能</span>
+            </div>
+            ${groups.map((g) => `
+              <div class="space-y-2">
+                <div class="px-1 text-xs font-medium" style="color: var(--xc-subtle);">${g.name}</div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  ${g.items.map((item) => `
+                    <button onclick="openScreen('home'); showToast('打开：${item}')" class="xc-card px-3.5 py-3 text-left text-[13px] font-medium flex items-center gap-2.5 cursor-pointer" style="color: var(--xc-on-surface);">
+                      <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--xc-brand);"></span>
+                      <span class="truncate">${item}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (state.screen === 'qrConfirm') {
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex items-center gap-3 pb-2" style="border-bottom: 1px solid var(--xc-border);">
+              <button onclick="openScreen('toolbox')" class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer" style="color: var(--xc-on-surface);">‹</button>
+              <span class="text-[16px] font-semibold" style="color: var(--xc-on-surface);">扫码授权确认（MFA）</span>
+            </div>
+            <div class="xc-card p-5 space-y-4 text-center">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 xc-badge-success text-xs font-medium">统一 IAM 受信请求</div>
+              <div>
+                <div class="text-[16px] font-semibold" style="color: var(--xc-on-surface);">确认登录 console.svc.plus？</div>
+                <p class="text-xs mt-1" style="color: var(--xc-muted);">来源浏览器：Chrome · macOS · 东京出口</p>
+              </div>
+              <div class="py-3 px-4 xc-sunken" style="border: 1px solid var(--xc-border);">
+                <div class="text-xs mb-1" style="color: var(--xc-subtle);">核对网页端 6 位匹配码</div>
+                <div class="text-2xl font-mono font-bold tracking-[0.25em]" style="color: var(--xc-on-surface);">482 916</div>
+              </div>
+              <div class="text-xs" style="color: var(--xc-subtle);">单次有效 · 有效期 90 秒 · 仅授予目标端独立会话</div>
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button onclick="openScreen('toolbox'); showToast('已拒绝本次扫码登录')" class="py-2.5 xc-btn-danger-outline text-xs font-semibold cursor-pointer">拒绝</button>
+                <button onclick="openScreen('mine'); showToast('Face ID 验证通过，已授权 console.svc.plus')" class="py-2.5 xc-btn-primary text-xs font-semibold cursor-pointer">Face ID 确认</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.screen === 'quickEdit') {
+        body.innerHTML = `
+          <div class="space-y-3.5">
+            <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--xc-border);">
+              <div class="flex items-center gap-2">
+                <button onclick="openScreen('toolbox')" class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer" style="color: var(--xc-on-surface);">‹</button>
+                <span class="text-[16px] font-semibold" style="color: var(--xc-on-surface);">轻编辑与 Diff 审阅</span>
+              </div>
+              <button onclick="openScreen('sessionDetail'); showToast('已回传修改意见到主会话')" class="text-xs font-semibold xc-link cursor-pointer">发送回执</button>
+            </div>
+            <div class="xc-card p-3.5 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-mono font-semibold" style="color: var(--xc-on-surface);">docs/finops/handoff.md</span>
+                <span class="font-mono" style="color: var(--xc-success);">+48 -2</span>
+              </div>
+              <div class="xc-console p-3 font-mono text-xs space-y-1 overflow-x-auto">
+                <div style="color: #8896A8;">@@ -12,4 +12,6 @@</div>
+                <div style="color: var(--xc-console-text);">  env: production-readonly</div>
+                <div style="color: var(--xc-console-err);">- mtd_usd: 25.40</div>
+                <div style="color: #8AC9F5;">+ mtd_usd: 27.14</div>
+                <div style="color: var(--xc-console-warn);">+ tier1_ratio: 73.28%</div>
+              </div>
+            </div>
+            <div class="xc-card p-3.5 space-y-2.5">
+              <div class="text-xs font-semibold" style="color: var(--xc-on-surface);">快捷参数微调（场景表单）</div>
+              <label class="block text-xs" style="color: var(--xc-subtle);">审批策略
+                <select class="mt-1 w-full xc-sunken px-2.5 py-2 text-xs outline-none" style="border: 1px solid var(--xc-border); color: var(--xc-on-surface);">
+                  <option>仅写操作人工确认（推荐）</option>
+                  <option>全程只读（禁止写入）</option>
+                </select>
+              </label>
+              <label class="block text-xs" style="color: var(--xc-subtle);">批注回传 Agent
+                <textarea rows="2" placeholder="输入修改建议，提交后将作为追问发回当前会话…" class="mt-1 w-full xc-sunken px-2.5 py-2 text-xs outline-none" style="border: 1px solid var(--xc-border); color: var(--xc-on-surface);"></textarea>
+              </label>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
